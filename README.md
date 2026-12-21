@@ -42,15 +42,19 @@ Ses modelleri (Whisper, Vosk) ilk kullanımda `modeller/` klasörüne indirilir 
 - **Ctrl+Shift+Space**: bir kez bas ve konuş; “DeepDive” demene gerek yok, susunca gider.
 - **🎙** (yeşil = otomatik dinleme açık): tıklayınca otomatik dinlemeyi aç/kapat.
 - **Konuşurken canlı yazı**: tepedeki hapta söylediklerin ~0,25 sn'de bir yazılır (Vosk, küçük Türkçe model). Bu ara yazıdır; asıl metin konuşma bitince Whisper'dan gelir.
-- **Asıl yazıya çevirme ekran kartında** (Whisper `large-v3-turbo`, ONNX + DirectML): bir cümle ≈ 2,2 sn. 0,3 sn susunca çeviri **erken** başlar; konuşmaya devam edersen atılır.
+- **Asıl yazıya çevirme ekran kartında** (Whisper `large-v3-turbo`, ONNX + DirectML): bir cümle ≈ 0,56 sn. 0,3 sn susunca çeviri **erken** başlar; konuşmaya devam edersen atılır.
+  Hızın sırrı **kısa pencere**: Whisper normalde her seferinde 30 sn'lik pencereyi işler (kodlayıcı 1,7 sn); `kisa_kodlayici.py`
+  kodlayıcının 10 sn'lik sabit boyutlu kopyasını üretir (`encoder_model_fp16_1000.onnx`, ilk açılışta kendiliğinden, 0,33 sn).
+  18 kayıtta kelime hata oranı %29,1 → %30,8, süre 1,96 → 0,56 sn. 9,5 sn'den uzun konuşmada tam kodlayıcı o an yüklenir.
+  Eski davranış için: `set SKYDIVE_KISA_KARE=0`.
   Ekran kartı modeli yoksa işlemciye döner (≈ 10–12 sn). Zorlamak için: `set SKYDIVE_STT=cpu` / `dml`.
 - **Çalışırken de dinler**: “dur”, “durdur”, “yeter”, “iptal” dersen ara yazıdan anında yakalanır ve durur (“DeepDive” demene gerek yok).
 - **Belirsiz komutta sorar**: DeepDive emin değilse tepede soru çıkar; sesle (“DeepDive” demeden) ya da pencereye yazıp Enter ile cevaplarsın.
 - Konuşma bitti saymak için sessizlik: 0,6 sn (`set SKYDIVE_SESSIZLIK=0.8` ile uzatılır).
-- **Konuşurken önden gönderim**: konuşma başlar başlamaz ekran alınır; ilk kısa duraklamada (0,3 sn) ara yazı + ekran
-  modele gider, model Whisper bitmeden düşünüp ilk adımı planlar. Eylemler `kapi.flag` silinene, yani kesin metin
-  gelene kadar bekletilir. Kesin metin aynıysa adım hemen yapılır; farklıysa ilk adım yapılmaz, kesin komutla yeniden
-  planlanır; “DeepDive” denmemişse önden gönderilen atılır. Kapatmak için: `set SKYDIVE_ONDEN=0`.
+- **Konuşurken önden gönderim (varsayılan kapalı)**: ilk kısa duraklamada taslak metin + ekran modele gider, eylemler
+  `kapi.flag` silinene (kesin metin gelene) kadar bekletilir. Ölçümde kazanç çıkmadı: Vosk taslağı komutları yanlış duyuyor
+  (“Claude, Not Defteri'ni aç” → “pilot motifleri ağaç”), küçük Whisper işlemcide 3 sn sürüyor; kısa pencereli büyük Whisper
+  kesin metni zaten ~0,9 sn'de veriyor. Denemek için: `set SKYDIVE_ONDEN=1` (taslak küçük Whisper'dan gelir).
 - **Sesli onay**: sesli görevde riskli adım geri sayımla değil, açık “evet” ile yapılır (30 sn cevap yoksa iptal).
 - **Sesli özet**: sesli görev bitince son cümle Türkçe (Tolga) okunur. Kapatmak için `set SKYDIVE_SESLI_OZET=0`.
 - **Gizlilik**: ses bu bilgisayarda yazıya çevrilir, hiçbir yere gönderilmez. Modele yalnız yazıya dönmüş komut ve ekran görüntüsü gider.
@@ -109,6 +113,7 @@ tuş ve düğmeler (Ctrl, Shift, sol tık…) bırakılır, takılı kalmaz.
 - `geri_sayim.py` – riskli adım geri sayımı
 - `ses.py` – sürekli dinleme, sessizlik algılama, ara transkript (Vosk), Whisper (işlemci)
 - `whisper_onnx.py` – Whisper'ı ekran kartında (DirectML) çalıştırır
+- `kisa_kodlayici.py` – Whisper kodlayıcısının kısa pencereli kopyasını üretir
 - `mudahale.py` – kullanıcı müdahalesini algılar, takılı tuşları bırakır
 - `refleks.py` – ekran değişince yerelde anında tıklama
 - `uia.py` – uygulama/adres açma, pencere öğelerini adıyla bulma, riskli düğme denetimi

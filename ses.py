@@ -289,6 +289,42 @@ class Cevirici:
         return metin
 
 
+class OnCevirici:
+    """Önden gönderim için hızlı ön metin: küçük Whisper (small, int8) işlemcide, büyük Whisper ekran kartındayken
+    paralel çalışır. Kesin metin yine büyük modelden gelir; bu yalnız Claude'a erken başlamak için taslaktır."""
+
+    def __init__(self, model: str = os.environ.get("SKYDIVE_ON_MODEL", "small"),
+                 is_parcacigi: int = int(os.environ.get("SKYDIVE_ON_IS", "4"))):
+        self.model_adi, self.is_parcacigi = model, is_parcacigi
+        self._model = None
+        self._kilit = threading.Lock()
+        self.son_sure = 0.0
+
+    def yukle(self):
+        with self._kilit:
+            if self._model is None:
+                from faster_whisper import WhisperModel
+                self._model = WhisperModel(self.model_adi, device="cpu", compute_type="int8",
+                                           cpu_threads=self.is_parcacigi, download_root=str(KOK / "modeller"))
+
+    def arka_planda_yukle(self):
+        threading.Thread(target=self.yukle, daemon=True).start()
+
+    def cevir(self, ses: np.ndarray) -> str:
+        if len(ses) < ORNEK * 0.3:
+            return ""
+        self.yukle()
+        t = time.perf_counter()
+        ses = ses / max(1e-4, float(np.abs(ses).max())) * 0.9
+        with self._kilit:
+            parcalar, _ = self._model.transcribe(
+                ses, language="tr", beam_size=1, temperature=0.0, vad_filter=False,
+                condition_on_previous_text=False, without_timestamps=True, initial_prompt=ISTEM, hotwords=KELIMELER)
+            metin = " ".join(p.text.strip() for p in parcalar).strip()
+        self.son_sure = time.perf_counter() - t
+        return "" if anlamsiz(metin) else metin
+
+
 class AkisCevirici:
     """Konuşma sürerken parçaları sırayla çevirir; sonunda yalnız son parça beklenir."""
 

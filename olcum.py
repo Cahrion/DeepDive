@@ -432,7 +432,7 @@ def uctan(klasor: str, arka: str = "dml", n: int = 0, gorev_sabit: str | None = 
              "son_ilk_eylem": (eylem - son) if eylem else None}
         sonuc.append(r)
         print(f"  {p.name}: sonlanma {r['sonlanma']:.2f}  stt {r['stt']:.2f}{' (erken)' if r['erken'] else ''}  "
-              f"model→eylem {r['model_ilk_eylem'] or 0:.2f}  SÖZ SONU→EYLEM {r['son_ilk_eylem'] or 0:.2f} sn  “{(r['metin'] or '')[:40]}”")
+              f"model→eylem {r['model_ilk_eylem'] or 0:.2f} (ilk olay {(m.get('ilk_olay') or m['gonder']) - m['gonder']:.2f}, {m.get('ilk_arac_adi')}, {len(m.get('cagrilar', []))} çağrı)  SÖZ SONU→EYLEM {r['son_ilk_eylem'] or 0:.2f} sn  “{(r['metin'] or '')[:40]}”")
         time.sleep(7)
     o.kapat()
     ad = lambda k: [x[k] for x in sonuc]
@@ -456,7 +456,7 @@ SES_NOT = ("\n\n(Bu görev sesli komuttan yazıya çevrildi; duyma hataları ola
            "istendiği belirsizse ekrandan tahmin edip uygulama, kullaniciya_sor ile sor.)")
 
 
-def _onden_kos(sesv, spek: bool, arka: str, c, ara, aj, udp, kopru):
+def _onden_kos(sesv, spek: bool, arka: str, c, ara, aj, udp, kopru, on=None):
     """Bir kaydı gerçek zamanlı akıtır. spek=False: eski yol (kesin metin gelince gönder).
     spek=True: ilk duraklamada Vosk ara yazısıyla önden gönder, kesin metinde kapıyı aç."""
     import ses
@@ -476,16 +476,23 @@ def _onden_kos(sesv, spek: bool, arka: str, c, ara, aj, udp, kopru):
     def on_basla():
         ekr["b"] = aj.ekran()  # konuşma başlarken ekran
 
+    def taslak(k, no):
+        t = time.perf_counter()
+        v = on.cevir(k) if on else (ara.metin or "").strip()
+        olay["taslak_sure"] = time.perf_counter() - t
+        if d.erken_gecerli != no or "karar_once" in olay or st["spek"] is not None:
+            return  # konuşma sürdü ya da kesin metin önce geldi
+        uy, g = ses.uyandirma_ayir(v)
+        g = g if uy else v
+        if len(g.split()) >= 2:
+            st["spek"] = g
+            olay["spek_ara"] = v
+            olay["spek_t"] = time.perf_counter()
+            gonder(g + SPEK_NOT, True)
+
     def on_erken(k, no):
         if spek and st["spek"] is None:
-            v = (ara.metin or "").strip()
-            uy, g = ses.uyandirma_ayir(v)
-            g = g if uy else v
-            if len(g.split()) >= 2:
-                st["spek"] = g
-                olay["spek_ara"] = v
-                olay["spek_t"] = time.perf_counter()
-                gonder(g + SPEK_NOT, True)
+            threading.Thread(target=taslak, args=(k, no), daemon=True).start()
         if arka == "dml":
             ev = threading.Event(); erken[no] = (ev, [None])
             erken[no][1][0] = c.cevir(k); ev.set()
@@ -498,6 +505,7 @@ def _onden_kos(sesv, spek: bool, arka: str, c, ara, aj, udp, kopru):
         else:
             metin = c.cevir(k)
         olay["stt"] = time.perf_counter()
+        olay["karar_once"] = True
         uy, g = ses.uyandirma_ayir(metin)
         g = g if uy else metin.strip()
         olay["gorev"] = g
@@ -539,13 +547,13 @@ def _onden_kos(sesv, spek: bool, arka: str, c, ara, aj, udp, kopru):
     son = d.son_kare_t
     eylem = (ey["t"] - olay["gonder_duvar"] + olay["gonder"]) if (ey and olay.get("gonder")) else None
     return {"spek": spek, "gorev": olay.get("gorev"), "ara": olay.get("spek_ara"), "onden": bool(st["spek"]),
-            "degisti": olay.get("degisti"), "stt": olay["stt"] - son,
+            "degisti": olay.get("degisti"), "stt": olay["stt"] - son, "taslak_sure": olay.get("taslak_sure"),
             "gonder_onceki": (olay["gonder"] - son) if olay.get("gonder") else None,
             "ilk_eylem_adi": (ey or {}).get("tip"), "son_ilk_eylem": (eylem - son) if eylem else None,
             "log": olay.get("log", [])[:6]}
 
 
-def onden(klasor: str, arka: str = "dml", n: int = 0):
+def onden(klasor: str, arka: str = "dml", n: int = 0, taslak: str = "whisper"):
     """Eski yol ile konuşurken önden gönderimi aynı kayıtlarda karşılaştırır (kuru mod, gerçek görev metni)."""
     import ses
     import claude_kopru as kopru
@@ -555,6 +563,9 @@ def onden(klasor: str, arka: str = "dml", n: int = 0):
     aj = Ajan(log=lambda m: None, kuru=True, api=False); aj.jpeg = True; aj.ekran()
     c = ses.cevirici_yap(arka); c.yukle()
     ara = ses.AraTanima(lambda m: None)
+    on = ses.OnCevirici() if taslak == "whisper" else None
+    if on:
+        on.cevir(next(wavlar(klasor))[1])  # yükle + ısın
     udp = UDPDinle()
     veriler = [v for v in wavlar(klasor) if not (v[2] and len(_norm(v[2])) <= 2)]  # "Dur." gibi görev olmayanlar hariç
     if n:
@@ -564,13 +575,13 @@ def onden(klasor: str, arka: str = "dml", n: int = 0):
     sonuc = []
     for i, (p, sesv, ref) in enumerate(veriler):
         for spek in ((False, True) if i % 2 == 0 else (True, False)):
-            r = _onden_kos(sesv, spek, arka, c, ara, aj, udp, kopru)
+            r = _onden_kos(sesv, spek, arka, c, ara, aj, udp, kopru, on)
             r["dosya"] = p.name
             sonuc.append(r)
             print(f"  {p.name} {'ÖNDEN' if spek else 'eski '}: söz sonu→eylem "
                   f"{r['son_ilk_eylem'] if r['son_ilk_eylem'] is not None else float('nan'):5.2f} sn  "
                   f"(stt {r['stt']:.2f}, gönderim {r['gonder_onceki'] or 0:+.2f}, {r['ilk_eylem_adi']})"
-                  + (f"  ara “{(r['ara'] or '')[:30]}” {'DÜZELTİLDİ' if r['degisti'] else 'aynı'}" if r["onden"] else "")
+                  + (f"  taslak {r['taslak_sure'] or 0:.2f}s “{(r['ara'] or '')[:30]}” {'DÜZELTİLDİ' if r['degisti'] else 'aynı'}" if r["onden"] else "")
                   + f"  “{(r['gorev'] or '')[:35]}”", flush=True)
             time.sleep(6)
     kopru.kapat_hepsi()
@@ -583,7 +594,7 @@ def onden(klasor: str, arka: str = "dml", n: int = 0):
     rr["duzeltme_oran"] = sum(bool(r["degisti"]) for r in on if r["onden"]) / max(1, sum(r["onden"] for r in on))
     print(f"önden gönderilebilen: %{100 * rr['onden_oran']:.0f}   kesin metinle düzeltilen: %{100 * rr['duzeltme_oran']:.0f}")
     rr["ham"] = sonuc
-    kaydet(f"onden-{arka}", rr)
+    kaydet(f"onden-{taslak}-{arka}", rr)
 
 
 if __name__ == "__main__":
@@ -602,7 +613,7 @@ if __name__ == "__main__":
     elif k == "uctan":
         uctan(a[1], a[2] if len(a) > 2 else "dml", int(a[3]) if len(a) > 3 else 0)
     elif k == "onden":
-        onden(a[1], a[2] if len(a) > 2 else "dml", int(a[3]) if len(a) > 3 else 0)
+        onden(a[1], a[2] if len(a) > 2 else "dml", int(a[3]) if len(a) > 3 else 0, a[4] if len(a) > 4 else "whisper")
     elif k == "sonlanma":
         sonlanma(a[1])
     else:

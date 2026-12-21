@@ -44,7 +44,7 @@ ENJEKTE = kopru.KOK / "enjekte.flag"
 KAPI = kopru.KOK / "kapi.flag"
 KESIN = kopru.KOK / "kesin-metin.txt"
 SESLI = kopru.KOK / "sesli.flag"
-ONDEN = os.environ.get("SKYDIVE_ONDEN", "1") != "0"        # konuşma sürerken görevi önden gönder
+ONDEN = os.environ.get("SKYDIVE_ONDEN", "0") == "1"        # önden gönderim (kısa pencereli Whisper ile kazancı kalmadı)
 SESLI_OZET = os.environ.get("SKYDIVE_SESLI_OZET", "1") != "0"  # sesli görevin sonunda özeti oku
 
 # ---- palet ----
@@ -89,6 +89,7 @@ class Uygulama:
         self.otomatik = True  # "DeepDive, ..." diye başlayan konuşmayı kendisi yakalar
         self._zorla = False
         self.cevirici = ses.cevirici_yap() if ses else None
+        self.on_cevirici = ses.OnCevirici() if (ses and ONDEN) else None  # önden gönderim için hızlı taslak
         self.dinleyici = None
         self.ara = None             # akışlı ara transkript (Vosk)
         self.soru_port = None       # DeepDive bir soru sorduysa cevabın gideceği port
@@ -177,6 +178,8 @@ class Uygulama:
         if ses:
             keyboard.add_hotkey(SES_KISAYOL, lambda: self.q.put(("ses_simdi", None)), suppress=True)
             self.cevirici.arka_planda_yukle()
+            if self.on_cevirici:
+                self.on_cevirici.arka_planda_yukle()
             try:
                 self.ara = ses.AraTanima(lambda m: self.q.put(("ara", m)))
             except Exception as e:
@@ -280,8 +283,9 @@ class Uygulama:
             self._ekran_hazirla()  # konuşma başlar başlamaz ekran: önden gönderimde kullanılır
 
     def _erken(self, kayit, no):
-        if not self.calisiyor and not self.soru_port:
-            self.q.put(("spek", None))  # ilk duraklama: ara yazıyla görevi önden gönder
+        if not self.calisiyor and not self.soru_port and self.on_cevirici:
+            # ilk duraklama: küçük Whisper (işlemci) taslağıyla görevi önden gönder; büyük Whisper (ekran kartı) paralel
+            threading.Thread(target=self._on_metin, args=(kayit, no), daemon=True).start()
         if ses.ARKA_UC != "dml":
             return  # erken çeviri işlemcide yük olur, yalnız ekran kartında
         if (self.calisiyor and not self.soru_port) or getattr(self, "_erken_mesgul", False):
@@ -336,16 +340,24 @@ class Uygulama:
             self.q.put(("log", f"⚠ ekran yakalanamadı: {e}"))
 
     # ---------- önden gönderim ----------
-    def _spek_baslat(self):
-        """Konuşmanın ilk duraklamasında ara yazıyla (Vosk) görevi DeepDive'a önden gönderir. DeepDive düşünmeye ve
-        planlamaya başlar; eylemler kapi.flag silinene (kesin metin gelene) kadar MCP'de bekler."""
-        if not ONDEN or self.calisiyor or self.soru_port or self.spek or not self.ara:
+    def _on_metin(self, kayit, no):
+        """İlk duraklamada (0,3 sn) küçük Whisper ile taslak metin; konuşma o arada sürdüyse kullanılmaz."""
+        try:
+            metin = self.on_cevirici.cevir(kayit)
+        except Exception as e:
+            return self.q.put(("log", f"⚠ ön çeviri: {e}"))
+        if metin and self.dinleyici and self.dinleyici.erken_gecerli == no:
+            self.q.put(("spek", metin))
+
+    def _spek_baslat(self, taslak: str):
+        """Küçük Whisper taslağıyla görevi DeepDive'a önden gönderir (büyük Whisper kesin metni çıkarırken).
+        DeepDive düşünmeye ve planlamaya başlar; eylemler kapi.flag silinene (kesin metin gelene) kadar MCP'de bekler."""
+        if not ONDEN or self.calisiyor or self.soru_port or self.spek:
             return
-        vosk = (self.ara.metin or "").strip()
-        uyandi, gorev = ses.uyandirma_ayir(vosk)
-        if not uyandi and not (self._zorla and vosk):
+        uyandi, gorev = ses.uyandirma_ayir(taslak)
+        if not uyandi and not self._zorla:
             return
-        gorev = gorev if uyandi else vosk
+        gorev = gorev if uyandi else taslak.strip()
         if len(gorev.split()) < 2 or DUR.search(gorev) or makro.bul(gorev):
             return
         o = kopru.sec(self.kuru)
@@ -587,7 +599,7 @@ class Uygulama:
                 elif tur == "ses_metin":
                     self._ses_geldi(*veri)
                 elif tur == "spek":
-                    self._spek_baslat()
+                    self._spek_baslat(veri)
                 elif tur == "katman":
                     if self.calisiyor:
                         self._katman_olay(veri)

@@ -1,0 +1,117 @@
+{
+ "arka": "dml",
+ "sonlanma": {
+  "n": 4,
+  "medyan": 600.2199499999961,
+  "p95": 600.540585000067,
+  "min": 599.5126000000255,
+  "max": 600.5703000000722
+ },
+ "stt": {
+  "n": 4,
+  "medyan": 334.7603499998968,
+  "p95": 548.753265000107,
+  "min": 221.0359000000608,
+  "max": 586.0638000001472
+ },
+ "son_kararli_metin": {
+  "n": 4,
+  "medyan": 935.0793499999099,
+  "p95": 1148.4245200001394,
+  "min": 821.4081000000988,
+  "max": 1185.5764000001727
+ },
+ "ekran_bekleme": {
+  "n": 4,
+  "medyan": 0.01020000001972221,
+  "p95": 0.014534999900206456,
+  "min": 0.009700000191514846,
+  "max": 0.01529999985905306
+ },
+ "model_ilk_arac": {
+  "n": 4,
+  "medyan": 3663.631349999946,
+  "p95": 4161.131014999922,
+  "min": 911.1088000001928,
+  "max": 4228.109899999936
+ },
+ "model_ilk_eylem": {
+  "n": 4,
+  "medyan": 3878.044366836548,
+  "p95": 4364.979565143585,
+  "min": 1125.3113746643066,
+  "max": 4430.045127868652
+ },
+ "son_ilk_gorunur": {
+  "n": 4,
+  "medyan": 4612.860449999971,
+  "p95": 5014.0084849999885,
+  "min": 2097.2152000001643,
+  "max": 5064.469700000018
+ },
+ "son_ilk_eylem": {
+  "n": 4,
+  "medyan": 4827.273466836573,
+  "p95": 5217.857035143652,
+  "min": 2311.417774664278,
+  "max": 5266.404927868734
+ },
+ "ham": [
+  {
+   "dosya": "ornek.wav",
+   "metin": "Not Defterini'ni ac ve merhaba yaz.",
+   "erken": true,
+   "sonlanma": 0.5995126000000255,
+   "stt": 0.5860638000001472,
+   "ekran_bekleme": 1.529999985905306e-05,
+   "model_ilk_arac": 0.9111088000001928,
+   "model_ilk_metin": 2.2433310000001256,
+   "model_ilk_eylem": 1.1253113746643066,
+   "son_kararli_metin": 1.1855764000001727,
+   "son_ilk_gorunur": 2.0972152000001643,
+   "son_ilk_eylem": 2.311417774664278
+  },
+  {
+   "dosya": "ornek2.wav",
+   "metin": "Masaüstündeki resimler klasörünü aç ve en son doşii goster.",
+   "erken": true,
+   "sonlanma": 0.6005703000000722,
+   "stt": 0.33732689999987997,
+   "ekran_bekleme": 9.700000191514846e-06,
+   "model_ilk_arac": 3.545678700000053,
+   "model_ilk_metin": 4.932513199999903,
+   "model_ilk_eylem": 3.7598140239715576,
+   "son_kararli_metin": 0.9378971999999521,
+   "son_ilk_gorunur": 4.497659300000123,
+   "son_ilk_eylem": 4.7117946239716275
+  },
+  {
+   "dosya": "ornek.wav",
+   "metin": "Not Defterini'ni ac ve merhaba yaz.",
+   "erken": true,
+   "sonlanma": 0.600372200000038,
+   "stt": 0.2210359000000608,
+   "ekran_bekleme": 1.0199999906035373e-05,
+   "model_ilk_arac": 4.228109899999936,
+   "model_ilk_metin": 5.783133899999939,
+   "model_ilk_eylem": 4.430045127868652,
+   "son_kararli_metin": 0.8214081000000988,
+   "son_ilk_gorunur": 5.064469700000018,
+   "son_ilk_eylem": 5.266404927868734
+  },
+  {
+   "dosya": "ornek2.wav",
+   "metin": "Masaüstündeki resimler klasörünü aç ve en son doşii goster.",
+   "erken": true,
+   "sonlanma": 0.6000676999999541,
+   "stt": 0.3321937999999136,
+   "ekran_bekleme": 1.0200000133409048e-05,
+   "model_ilk_arac": 3.781583999999839,
+   "model_ilk_metin": 5.3353223999999955,
+   "model_ilk_eylem": 3.996274709701538,
+   "son_kararli_metin": 0.9322614999998677,
+   "son_ilk_gorunur": 4.728061599999819,
+   "son_ilk_eylem": 4.942752309701518
+  }
+ ]
+}

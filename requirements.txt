@@ -12,3 +12,4 @@ vosk
 onnxruntime-directml
 uiautomation
 pywin32
+onnx

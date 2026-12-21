@@ -168,8 +168,13 @@ class Oturum:
     def _yenile(self):
         """Bağlamı at, temiz süreç ısıt."""
         with self._kilit:
-            if self.canli():
-                subprocess.run(["taskkill", "/PID", str(self.p.pid), "/T", "/F"], capture_output=True)
+            if self.p:
+                if self.p.poll() is None:
+                    subprocess.run(["taskkill", "/PID", str(self.p.pid), "/T", "/F"], capture_output=True)
+                try:
+                    self.p.wait(timeout=10)  # öldürülen süreç gerçekten kapansın; yoksa isit() onu canlı sanıp yenisini açmaz
+                except subprocess.TimeoutExpired:
+                    pass
         self.isit()
 
     def _sure_dolunca(self, bitis: float):
