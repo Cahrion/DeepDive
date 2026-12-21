@@ -56,7 +56,6 @@ Ses modelleri (Whisper, Vosk) ilk kullanımda `modeller/` klasörüne indirilir 
   (“Claude, Not Defteri'ni aç” → “pilot motifleri ağaç”), küçük Whisper işlemcide 3 sn sürüyor; kısa pencereli büyük Whisper
   kesin metni zaten ~0,9 sn'de veriyor. Denemek için: `set SKYDIVE_ONDEN=1` (taslak küçük Whisper'dan gelir).
 - **Sesli onay**: sesli görevde riskli adım geri sayımla değil, açık “evet” ile yapılır (30 sn cevap yoksa iptal).
-- **Sesli özet**: sesli görev bitince son cümle Türkçe (Tolga) okunur. Kapatmak için `set SKYDIVE_SESLI_OZET=0`.
 - **Gizlilik**: ses bu bilgisayarda yazıya çevrilir, hiçbir yere gönderilmez. Modele yalnız yazıya dönmüş komut ve ekran görüntüsü gider.
 
 ## Görünüm

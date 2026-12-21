@@ -45,7 +45,6 @@ KAPI = kopru.KOK / "kapi.flag"
 KESIN = kopru.KOK / "kesin-metin.txt"
 SESLI = kopru.KOK / "sesli.flag"
 ONDEN = os.environ.get("SKYDIVE_ONDEN", "0") == "1"        # önden gönderim (kısa pencereli Whisper ile kazancı kalmadı)
-SESLI_OZET = os.environ.get("SKYDIVE_SESLI_OZET", "1") != "0"  # sesli görevin sonunda özeti oku
 
 # ---- palet ----
 SAYDAM = "#010203"
@@ -97,7 +96,6 @@ class Uygulama:
         self._ajan = None
         self.spek = None            # önden gönderilmiş (konuşma bitmeden) görev
         self._spek_kilit = threading.Lock()
-        self._son_soz = ""
         self._sesli_calisiyor = False
         self.bekci = mudahale.Bekci(lambda neden: self.q.put(("mudahale", neden)))
 
@@ -527,7 +525,6 @@ class Uygulama:
         g.see("end")
         g.config(state="disabled")
         if self.calisiyor and tag == "soz":
-            self._son_soz = metin
             self.katman.dusunuyor(metin.replace("\n", " ")[:90])
 
     # ---------- olaylar ----------
@@ -607,8 +604,6 @@ class Uygulama:
                     self.calisiyor = False
                     SESLI.unlink(missing_ok=True)
                     KAPI.unlink(missing_ok=True)
-                    if self._sesli_calisiyor and SESLI_OZET and self._son_soz:
-                        self._sesli_oku(self._son_soz)
                     self._sesli_calisiyor = False
                     self.bekci.bitir()
                     self.bekci.serbest_birak()
@@ -686,7 +681,6 @@ class Uygulama:
     def _gorev_hazirla(self, sesli: bool):
         self.calisiyor = True
         self._sesli_calisiyor = sesli
-        self._son_soz = ""
         if sesli:
             SESLI.write_text("1")
         else:
@@ -724,36 +718,6 @@ class Uygulama:
             finally:
                 self._makro_dur = None
                 self.q.put(("bitti", None))
-
-        threading.Thread(target=is_, daemon=True).start()
-
-    def _sesli_oku(self, metin: str):
-        """Özeti Türkçe sesle okur (Windows'un Tolga sesi); okurken otomatik dinleme susar."""
-        metin = metin.strip()[:300]
-        if not metin:
-            return
-
-        def is_():
-            try:
-                import pythoncom
-                import win32com.client as w
-                pythoncom.CoInitialize()
-                v = w.Dispatch("SAPI.SpVoice")
-                kat = w.Dispatch("SAPI.SpObjectTokenCategory")
-                kat.SetId(r"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech_OneCore\Voices", False)
-                ses_ = kat.EnumerateTokens()
-                for i in range(ses_.Count):
-                    if "tr-TR" in ses_.Item(i).Id or "Turkish" in ses_.Item(i).GetDescription():
-                        v.Voice = ses_.Item(i)
-                        break
-                if self.dinleyici:
-                    self.dinleyici.acik.clear()
-                v.Speak(metin)
-            except Exception:
-                pass
-            finally:
-                if self.dinleyici and self.otomatik and not self.calisiyor:
-                    self.dinleyici.acik.set()
 
         threading.Thread(target=is_, daemon=True).start()
 
