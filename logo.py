@@ -1,4 +1,4 @@
-"""DeepDive logosu: imleç biçiminde, içinde ışınlı bir kıvılcım (Claude'un sıcak turuncusu).
+"""DeepDive logosu: imleç biçiminde, içinde ışınlı bir kıvılcım (sıcak turuncu).
 Aynı geometri hem simge (PNG/ICO) hem ekrandaki hareketli imleç hem de sesli moddaki canlı logo için kullanılır."""
 from __future__ import annotations
 

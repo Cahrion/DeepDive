@@ -1,5 +1,5 @@
 """DeepDive logosunu Blender'da 3B olarak üretir (paraşüt kubbe + ipler + imleç).
-Kullanım:  D:\\Blender\\blender.exe -b --python blender_logo.py -- <çıktı_klasörü>
+Kullanım:  blender -b --python blender_logo.py -- <çıktı_klasörü>
 Çıktı: logo-3b.png (saydam, 1024) ve simge-3b.png (koyu yuvarlak kare zeminli, 1024). logo.py bunlardan ico/png üretir."""
 import math
 import sys
@@ -11,7 +11,7 @@ from mathutils import Vector
 
 CIKTI = Path(sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else ".").resolve()
 N = 7               # kubbe dilimi
-TURUNCU = (0.88, 0.42, 0.24)   # doygun Claude turuncusu
+TURUNCU = (0.88, 0.42, 0.24)   # doygun turuncu
 TURUNCU2 = (0.937, 0.596, 0.427)  # açık dilim
 KREM = (0.984, 0.953, 0.918)
 
