@@ -35,6 +35,9 @@ import re
 _EK_ON = "".join("|" + re.escape(e[:3]) for e in ayarlar.oku().get("uyandirma_ekleri", []) if len(e) >= 3)
 UYAN = re.compile(r"^\W*(hey\s+)?(cl|kl|kıl|kol|gl|dip|deep|dib|tip|sky|skay" + _EK_ON + ")", re.I)  # Vosk ara yazısında uyandırma sözü
 DUR = re.compile(r"\b(dur|durdur|dursun|yeter|iptal|bırak|stop)\b", re.I)
+# sesli sohbetten çıkış sözleri (uia.katla ile Türkçe karakter/noktalama farkı yok sayılır)
+CIKIS = re.compile(r"^(cikis( yap)?|cik|yaziya gec|yazili moda gec|sesli (moddan|sohbetten) cik|sohbeti (bitir|kapat)|"
+                   r"sohbetten cik|bu kadar|gorusuruz|tamam bitti)$")
 mudahale_EYLEM = {"left_click", "double_click", "triple_click", "right_click", "middle_click", "type", "key",
                   "scroll", "mouse_move", "left_click_drag"}
 KISAYOL = "ctrl+space"
@@ -86,6 +89,7 @@ class Uygulama:
         self._acik = False
         self._satir_var = False
         self.otomatik = True  # "DeepDive, ..." diye başlayan konuşmayı kendisi yakalar
+        self.sohbet = False   # bir kez "DeepDive" denince açılır: "çıkış" denene kadar her cümle komut sayılır
         self._zorla = False
         self.cevirici = ses.cevirici_yap() if ses else None
         self.on_cevirici = ses.OnCevirici() if (ses and ONDEN) else None  # önden gönderim için hızlı taslak
@@ -137,7 +141,7 @@ class Uygulama:
             return d
         self.kapat_d = dugme("✕", KIRMIZI, self.kapat, 11)
         self.gunluk_d = dugme("≡", YAZI, self._gunluk_ac_kapa, 14)
-        self.mik = dugme("🎙", VURGU, lambda: self.q.put(("ses_simdi", None)))
+        self.mik = dugme("🎙", VURGU, lambda: self.q.put(("mik", None)))  # sohbetteyken tıklamak sohbetten çıkarır
         self.mik.bind("<Button-3>", lambda e: self.q.put(("oto_ac_kapa", None)))  # sağ tık: “DeepDive, …” otomatik dinleme
         self.durum_nokta = tk.Label(self.giris_cerceve, text="●", bg=ALAN, fg=YESIL, font=self.F_KUCUK)
         self.durum_nokta.pack(side="right", padx=(6, 2))
@@ -265,6 +269,26 @@ class Uygulama:
             self.mik.config(fg="#4a4f5a")
         else:
             self.mik.config(fg=YESIL if self.otomatik else SOLUK)
+
+    def _sohbet_ac(self):
+        if not self.sohbet:
+            self.sohbet = True
+            if self.dinleyici:
+                self.dinleyici.acik.set()
+            self.yaz("• 🎙 Sesli sohbet açık: artık “DeepDive” demene gerek yok. Çıkmak için “çıkış” de ya da yazıp Enter'a bas")
+
+    def _sohbet_bitir(self, sessiz: bool = False):
+        """Sesli sohbetten çık, yazılı kutuya dön."""
+        if not self.sohbet:
+            return
+        self.sohbet = False
+        if self.dinleyici and not self.otomatik and not self.calisiyor:
+            self.dinleyici.acik.clear()
+        if not sessiz:
+            self.katman.gizle()
+            self.katman.bilgi("Yazılı moda geçildi — yazıp Enter'a bas", 2.5)
+            self.yaz("• ⌨ Sesli sohbet kapandı, yazılı moddasın")
+            self.goster()
 
     def _ses_simdi(self):
         if not self.dinleyici:
@@ -439,16 +463,24 @@ class Uygulama:
             return
         uyandi, gorev = ses.uyandirma_ayir(metin)
         if self.calisiyor:
-            if uyandi and DUR.search(gorev):
+            if (uyandi or self.sohbet) and DUR.search(gorev):
                 self._durdur("■ Sesle durduruldu")
             return
-        if not (zorla or uyandi):
+        if (uyandi or zorla or self.sohbet) and CIKIS.match(uia.katla(gorev or metin)):
+            if self.sohbet:
+                return self._sohbet_bitir()
+            return self.katman.bilgi("Zaten yazılı moddasın", 2)
+        if self.sohbet and not uyandi:
+            gorev = metin.strip()  # sohbetteyken uyandırma sözü gerekmez
+        elif not (zorla or uyandi):
             # "DeepDive" denmeden konuşulmuş: görmezden gel, ama ne duyduğunu kısaca göster
             self.katman.bilgi(f"Duydum: “{metin[:50]}” — komut için “DeepDive, …” de", 2.5)
             return
-        if not gorev:
+        if not gorev:  # yalnız "DeepDive": sohbet açılır, komutu bekler
+            self._sohbet_ac()
             self.katman.bilgi("Evet? Ne yapayım?", 2.0)
             return self.root.after(300, self._ses_simdi)
+        self._sohbet_ac()
         self.katman.bilgi(f"“{gorev}”", 1.2, K_YESIL)
         self.giris.delete(0, "end")
         self.giris.config(fg=YAZI)
@@ -572,12 +604,17 @@ class Uygulama:
                         if DUR.search(veri) and not self.soru_port:
                             self._durdur(f"■ Sesle durduruldu (“{veri[-30:]}”)")
                     elif self.dinleyici and self.dinleyici.konusuyor:
-                        if not self.katman.merkez_mod and (self._zorla or UYAN.match(veri)):
+                        if not self.katman.merkez_mod and (self._zorla or self.sohbet or UYAN.match(veri)):
                             self.katman.dinliyor()
                         self.katman.ara_yazi(veri)
                 elif tur == "ilk":
                     self.olc.setdefault("ilk_yanit", time.perf_counter())
                     self.katman.dusunuyor(veri[:90] or "Yanıtlıyor")
+                elif tur == "mik":
+                    if self.sohbet and not self.calisiyor:
+                        self._sohbet_bitir()
+                    elif not self.calisiyor:
+                        self._ses_simdi()
                 elif tur == "ses_simdi":
                     if not self.calisiyor:
                         self._ses_simdi()
@@ -609,12 +646,15 @@ class Uygulama:
                     self.bekci.serbest_birak()
                     self.soru_port = None
                     self._olcum_yaz()
-                    if self.dinleyici and not self.otomatik:
+                    if self.dinleyici and not self.otomatik and not self.sohbet:
                         self.dinleyici.acik.clear()
                     self._durum("Hazır", YESIL)
                     self.katman.gizle()
-                    self.katman.bilgi("✓ Bitti", 2.5, K_YESIL)
-                    self.goster()
+                    if self.sohbet:  # sesli sohbet sürüyor: kutu açılmaz, dinlemeye devam
+                        self.katman.bilgi("✓ Bitti — dinliyorum (çıkmak için “çıkış” de)", 3, K_YESIL)
+                    else:
+                        self.katman.bilgi("✓ Bitti", 2.5, K_YESIL)
+                        self.goster()
         except queue.Empty:
             pass
         self.root.after(40, self._isle)
@@ -639,6 +679,8 @@ class Uygulama:
         self.giris.delete(0, "end")
         temiz = gorev
         sesli = getattr(self, "_ses_gorevi", False)
+        if not sesli:
+            self._sohbet_bitir(sessiz=True)  # kutuya yazıp Enter: yazılı moda geç
         if sesli:
             self._ses_gorevi = False
             gorev = f"{gorev}\n\n(Bu görev sesli komuttan yazıya çevrildi; duyma hataları olabilir. Küçük yazım hatalarını "

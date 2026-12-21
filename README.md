@@ -49,6 +49,8 @@ Ses modelleri (Whisper, Vosk) ilk kullanımda `modeller/` klasörüne indirilir 
   Eski davranış için: `set SKYDIVE_KISA_KARE=0`.
   Ekran kartı modeli yoksa işlemciye döner (≈ 10–12 sn). Zorlamak için: `set SKYDIVE_STT=cpu` / `dml`.
 - **Çalışırken de dinler**: “dur”, “durdur”, “yeter”, “iptal” dersen ara yazıdan anında yakalanır ve durur (“DeepDive” demene gerek yok).
+- **Sesli sohbet**: bir kez “DeepDive, …” deyince sohbet açık kalır; sonraki komutları “DeepDive” demeden söylersin.
+  “Çıkış” (ya da “yazıya geç”, “bu kadar”) deyince, 🎙'a tıklayınca veya kutuya yazıp Enter'a basınca yazılı moda dönülür.
 - **Belirsiz komutta sorar**: DeepDive emin değilse tepede soru çıkar; sesle (“DeepDive” demeden) ya da pencereye yazıp Enter ile cevaplarsın.
 - Konuşma bitti saymak için sessizlik: 0,6 sn (`set SKYDIVE_SESSIZLIK=0.8` ile uzatılır).
 - **Konuşurken önden gönderim (varsayılan kapalı)**: ilk kısa duraklamada taslak metin + ekran modele gider, eylemler
