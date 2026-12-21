@@ -31,7 +31,9 @@ def _varsayilan_arka_uc() -> str:
 ARKA_UC = os.environ.get("SKYDIVE_STT") or _varsayilan_arka_uc()  # cpu | cpu1 (greedy) | dml (ekran kartı)
 SESSIZLIK_SN = float(os.environ.get("SKYDIVE_SESSIZLIK", "0.6"))  # konuşma bitti demek için sessizlik
 KAYDET = os.environ.get("SKYDIVE_SES_KAYDET") == "1"  # her cümleyi kayitlar/ses'e yaz (ölçüm için, yerelde kalır)
-KELIMELER = "Claude, DeepDive, Chrome, Not Defteri, sekme, pencere, masaüstü, dosya, klasör, kaydet, kapat, aç, yaz, tıkla, gönder, YouTube, WhatsApp, Excel, Word"
+KELIMELER = "Claude, DeepDive, Chrome, Not Defteri, sekme, pencere, masaüstü, dosya, klasör, kaydet, kapat, aç, yaz, tıkla, gönder, YouTube, WhatsApp, Excel, Word, resimler, belgeler, indirilenler, Hesap Makinesi, Dosya Gezgini, Ayarlar, Spotify, Gmail"
+ISTEM = ("Claude, ekrandaki Chrome sekmelerini kapat. Not Defteri'ni aç ve masaüstüne kaydet. "
+         "Claude, masaüstündeki resimler klasörünü aç. Hesap Makinesi'ni ve Dosya Gezgini'ni aç.")
 
 # "Claude" Whisper'da çok farklı yazılabiliyor
 UYANDIRMA = re.compile(r"^\W*(hey\s+|hay\s+|hi\s+)?(claude|claud|klod|kılod|klot|clod|cloud|klaud|kloud|clode|kolod|(deep|dip|dib|tip|d[iı]p)\s*-?\s*(dive|dayv|dayf|daiv|five|faiv|day)|sky\s*-?\s*(life|dive|dayv|lay)|skay\s*(dive|dayv)|skylife|skydive)\b[\s,.!:;-]*", re.I)
@@ -270,7 +272,7 @@ class Cevirici:
         parcalar, _ = self._model.transcribe(
             ses, language="tr", beam_size=self.beam, temperature=0.0, vad_filter=True,
             condition_on_previous_text=False, without_timestamps=True,
-            initial_prompt=onceki or "Claude, ekrandaki Chrome sekmelerini kapat. Not Defteri'ni aç ve masaüstüne kaydet.",
+            initial_prompt=onceki or ISTEM,
             hotwords=KELIMELER,
         )
         metin = " ".join(p.text.strip() for p in parcalar).strip()

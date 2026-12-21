@@ -122,6 +122,36 @@ def hizli_tik(pos, btn: str = "left", n: int = 1):
         _u32.SetCursorPos(*eski)
 
 
+class _KI(ctypes.Structure):
+    _fields_ = [("wVk", ctypes.c_ushort), ("wScan", ctypes.c_ushort), ("dwFlags", ctypes.c_ulong),
+                ("time", ctypes.c_ulong), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class _TGIRDI(ctypes.Structure):
+    class _U(ctypes.Union):
+        _fields_ = [("ki", _KI), ("_pad", ctypes.c_byte * 32)]
+    _anonymous_ = ("u",)
+    _fields_ = [("type", ctypes.c_ulong), ("u", _U)]
+
+
+def unicode_yaz(metin: str):
+    """SendInput + KEYEVENTF_UNICODE. Satır sonu Enter, sekme Tab olarak basılır."""
+    olaylar = []
+    for ch in metin.replace("\r\n", "\n"):
+        if ch in "\n\t":
+            vk = 0x0D if ch == "\n" else 0x09
+            olaylar += [_TGIRDI(type=1, ki=_KI(wVk=vk)), _TGIRDI(type=1, ki=_KI(wVk=vk, dwFlags=0x0002))]
+            continue
+        b = ch.encode("utf-16-le")
+        for j in range(0, len(b), 2):  # BMP dışı karakterler iki vekil birim
+            kod = int.from_bytes(b[j:j + 2], "little")
+            olaylar += [_TGIRDI(type=1, ki=_KI(wScan=kod, dwFlags=0x0004)),
+                        _TGIRDI(type=1, ki=_KI(wScan=kod, dwFlags=0x0004 | 0x0002))]
+    if olaylar:
+        dizi = (_TGIRDI * len(olaylar))(*olaylar)
+        _u32.SendInput(len(olaylar), dizi, ctypes.sizeof(_TGIRDI))
+
+
 def hizli_kaydir(pos, yon: str, n: int):
     eski = _fare_nerede()
     if pos:
@@ -169,6 +199,7 @@ class Ajan:
         self.bildirim = None  # (ad, (x,y)|None, girdi) -> katmana haber verir
         self.olcek = 1.0
         self.ofset = (0, 0)
+        self.ekran_no: int | None = None  # None = ana ekran; 1.. = mss monitör sırası
         KAYIT_DIR.mkdir(exist_ok=True)
         self.kayit = KAYIT_DIR / f"{datetime.now():%Y%m%d-%H%M%S}.jsonl"
 
@@ -180,9 +211,13 @@ class Ajan:
             yerel.sct = mss.MSS()
         self._sct = yerel.sct
         # ana ekran: (0,0) noktasını içeren monitör
-        mon = next((m for m in self._sct.monitors[1:]
-                    if m["left"] <= 0 < m["left"] + m["width"] and m["top"] <= 0 < m["top"] + m["height"]),
-                   self._sct.monitors[1])
+        no = getattr(self, "ekran_no", None)
+        if no is not None and 1 <= no < len(self._sct.monitors):
+            mon = self._sct.monitors[no]
+        else:
+            mon = next((m for m in self._sct.monitors[1:]
+                        if m["left"] <= 0 < m["left"] + m["width"] and m["top"] <= 0 < m["top"] + m["height"]),
+                       self._sct.monitors[1])
         self.ofset = (mon["left"], mon["top"])
         raw = self._sct.grab(mon)
         img = Image.frombytes("RGB", raw.size, raw.bgra, "raw", "BGRX")
@@ -209,6 +244,11 @@ class Ajan:
     def gercek(self, xy) -> tuple[int, int]:
         x, y = xy
         return (round(x / self.olcek) + self.ofset[0], round(y / self.olcek) + self.ofset[1])
+
+    def goruntu(self, xy) -> tuple[int, int]:
+        """Fiziksel ekran pikseli -> ekran görüntüsü uzayı (gercek'in tersi)."""
+        x, y = xy
+        return (round((x - self.ofset[0]) * self.olcek), round((y - self.ofset[1]) * self.olcek))
 
     # ---------- eylemler ----------
     def _bildir(self, ad, pos, g):
@@ -315,21 +355,13 @@ class Ajan:
         return ("text", "OK")
 
     def _yaz(self, metin: str):
-        # Türkçe karakterler pyautogui.write ile yazılmaz; panodan yapıştır
-        if metin.isascii():
-            pyautogui.write(metin, interval=0.025)
-            return
-        import pyperclip
-        try:
-            eski = pyperclip.paste()
-        except Exception:
-            eski = None
-        pyperclip.copy(metin)
-        time.sleep(0.05)
-        pyautogui.hotkey("ctrl", "v")
-        time.sleep(0.25)
-        if eski is not None:
-            pyperclip.copy(eski)
+        """Her karakter Unicode tuş olayı olarak gider: Türkçe karakter ve klavye düzeninden bağımsız,
+        panoya (ve Win+V geçmişine) hiçbir şey yazılmaz."""
+        for i in range(0, len(metin), 32):
+            if self.dur.is_set():
+                raise Durdur()
+            unicode_yaz(metin[i:i + 32])
+            time.sleep(0.01)
 
     # ---------- kayıt ----------
     def _kaydet(self, **k):

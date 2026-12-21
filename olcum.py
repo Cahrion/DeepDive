@@ -9,6 +9,9 @@
 """
 from __future__ import annotations
 
+import os
+os.environ.setdefault("SKYDIVE_BAGLAM_SN", "0")  # ölçümde her görev temiz oturumda başlasın
+os.environ.setdefault("SKYDIVE_HAVUZ", "1")
 import json
 import random
 import socket

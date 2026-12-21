@@ -16,8 +16,10 @@ import json
 import socket
 
 import claude_kopru as kopru
+import makro
 import mudahale
 import logo
+import uia
 from katman import Katman, ctypes, KIRMIZI as K_KIRMIZI, YESIL as K_YESIL, SARI as K_SARI
 
 try:
@@ -35,6 +37,11 @@ KISAYOL = "ctrl+space"
 SES_KISAYOL = "ctrl+shift+space"  # bas ve konuş, susunca kendisi gönderir ("Claude" demeye gerek yok)
 KATMAN_PORT = 47711
 ENJEKTE = kopru.KOK / "enjekte.flag"
+KAPI = kopru.KOK / "kapi.flag"
+KESIN = kopru.KOK / "kesin-metin.txt"
+SESLI = kopru.KOK / "sesli.flag"
+ONDEN = os.environ.get("SKYDIVE_ONDEN", "1") != "0"        # konuşma sürerken görevi önden gönder
+SESLI_OZET = os.environ.get("SKYDIVE_SESLI_OZET", "1") != "0"  # sesli görevin sonunda özeti oku
 
 # ---- palet ----
 SAYDAM = "#010203"
@@ -83,6 +90,10 @@ class Uygulama:
         self.soru_port = None       # Claude bir soru sorduysa cevabın gideceği port
         self.olc: dict = {}         # bu görevin aşama süreleri
         self._ajan = None
+        self.spek = None            # önden gönderilmiş (konuşma bitmeden) görev
+        self._spek_kilit = threading.Lock()
+        self._son_soz = ""
+        self._sesli_calisiyor = False
         self.bekci = mudahale.Bekci(lambda neden: self.q.put(("mudahale", neden)))
 
         r = self.root = tk.Tk()
@@ -165,13 +176,13 @@ class Uygulama:
             try:
                 self.ara = ses.AraTanima(lambda m: self.q.put(("ara", m)))
             except Exception as e:
-                self.root.after(600, lambda: self.yaz(f"⚠ Ara transkript kapalı: {e}"))
+                self.root.after(600, lambda h=str(e): self.yaz(f"⚠ Ara transkript kapalı: {h}"))
             try:
                 self.akis = ses.AkisCevirici(self.cevirici)
                 self.dinleyici = ses.Dinleyici(
                     on_kare=self.ara.kare if self.ara else None,
-                    on_erken=self._erken if ses.ARKA_UC == "dml" else None,  # CPU'da yük olur, yalnız ekran kartında
-                    on_basla=lambda: (self.akis.basla(), self.q.put(("ses_basladi", None))),
+                    on_erken=self._erken,  # önden gönderim + (ekran kartında) erken çeviri
+                    on_basla=self._ses_basladi,
                     on_seviye=self.katman.seviye,
                     on_parca=None,  # parça parça çevirme Whisper'da yavaşlatıyor (her çağrı 30 sn pencere)
                     on_bitti=self._ses_bitti)
@@ -180,9 +191,9 @@ class Uygulama:
                     self.dinleyici.acik.set()
             except Exception as e:
                 self.dinleyici = None
-                self.root.after(500, lambda: self.yaz(f"⚠ Mikrofon açılamadı: {e}"))
+                self.root.after(500, lambda h=str(e): self.yaz(f"⚠ Mikrofon açılamadı: {h}"))
         threading.Thread(target=self._udp_dinle, daemon=True).start()
-        threading.Thread(target=kopru.oturum(kuru).isit, daemon=True).start()  # Claude'u önceden hazırla
+        kopru.isit(kuru)  # Claude oturumlarını önceden hazırla
         keyboard.on_press_key("esc", self._esc, suppress=False)
         r.after(40, self._isle)
         self.goster()
@@ -258,7 +269,17 @@ class Uygulama:
         self.gizle()  # kutu kaybolur, ortada canlı logo
         self.katman.dinliyor()
 
+    def _ses_basladi(self):
+        self.akis.basla()
+        self.q.put(("ses_basladi", None))
+        if not self.calisiyor:
+            self._ekran_hazirla()  # konuşma başlar başlamaz ekran: önden gönderimde kullanılır
+
     def _erken(self, kayit, no):
+        if not self.calisiyor and not self.soru_port:
+            self.q.put(("spek", None))  # ilk duraklama: ara yazıyla görevi önden gönder
+        if ses.ARKA_UC != "dml":
+            return  # erken çeviri işlemcide yük olur, yalnız ekran kartında
         if (self.calisiyor and not self.soru_port) or getattr(self, "_erken_mesgul", False):
             return  # önceki erken çeviri sürüyorsa yenisini kuyruğa yığma
         self._erken_mesgul = True
@@ -310,7 +331,90 @@ class Uygulama:
             self._hazir_ekran = None
             self.q.put(("log", f"⚠ ekran yakalanamadı: {e}"))
 
+    # ---------- önden gönderim ----------
+    def _spek_baslat(self):
+        """Konuşmanın ilk duraklamasında ara yazıyla (Vosk) görevi Claude'a önden gönderir. Claude düşünmeye ve
+        planlamaya başlar; eylemler kapi.flag silinene (kesin metin gelene) kadar MCP'de bekler."""
+        if not ONDEN or self.calisiyor or self.soru_port or self.spek or not self.ara:
+            return
+        vosk = (self.ara.metin or "").strip()
+        uyandi, gorev = ses.uyandirma_ayir(vosk)
+        if not uyandi and not (self._zorla and vosk):
+            return
+        gorev = gorev if uyandi else vosk
+        if len(gorev.split()) < 2 or DUR.search(gorev) or makro.bul(gorev):
+            return
+        o = kopru.sec(self.kuru)
+        if not o.canli():  # hazır süreç yoksa önden göndermenin anlamı yok
+            o.mesgul = False
+            return
+        ekran = getattr(self, "_hazir_ekran", None)
+        s = self.spek = {"gorev": gorev, "onay": False, "iptal": False, "tampon": [], "oturum": o,
+                         "bitti": False, "surec": None, "gonder": time.perf_counter(), "gonder_duvar": time.time()}
+        metin = (f"{gorev}\n\n(Bu görev KONUŞMA SÜRERKEN ara tanıyıcıdan alındı; kaba bir taslak, kelimeler yanlış "
+                 "duyulmuş olabilir. Kesin metin ilk eylem aracının sonucunda bildirilecek; eylemler o ana kadar bekletilir. "
+                 "Hemen ilk adımı planlayıp çağır.)")
+
+        def is_():
+            try:
+                o.calistir(metin, lambda m: self._spek_log(s, ("log", m)), lambda p: s.__setitem__("surec", p),
+                           ekran_jpeg_b64=ekran[1] if ekran else None, on_ilk=lambda m: self._spek_log(s, ("ilk", m)),
+                           kapi=True, makro_anahtar=gorev)
+            except Exception as e:
+                self._spek_log(s, ("log", f"⚠ {e}"))
+            finally:
+                with self._spek_kilit:
+                    s["bitti"] = True
+                    if s["onay"] and not s["iptal"]:
+                        self.olc["model"] = dict(o.olcum)
+                        self.q.put(("bitti", None))
+
+        threading.Thread(target=is_, daemon=True).start()
+
+    def _spek_log(self, s, olay):
+        with self._spek_kilit:
+            if s["iptal"]:
+                return
+            if s["onay"]:
+                self.q.put(olay)
+            else:
+                s["tampon"].append(olay)
+
+    def _spek_iptal(self, s):
+        with self._spek_kilit:
+            s["iptal"] = True
+        KAPI.unlink(missing_ok=True)
+        kopru.durdur(s["surec"] or s["oturum"].p)
+
+    def _spek_onayla(self, s, gorev: str, zorla: bool):
+        degisti = uia.benzerlik(s["gorev"], gorev) < 0.9
+        KESIN.write_text(json.dumps({"metin": gorev, "degisti": degisti}, ensure_ascii=False), encoding="utf-8")
+        self._gorev_hazirla(sesli=True)
+        self.surec = s["surec"]
+        self.olc.update(gonder=s["gonder"], gonder_duvar=s["gonder_duvar"], onden=True)
+        with self._spek_kilit:
+            s["onay"] = True
+            tampon, s["tampon"] = s["tampon"], []
+            bitti = s["bitti"]
+        for olay in tampon:
+            self.q.put(olay)
+        KAPI.unlink(missing_ok=True)  # eylemler serbest
+        self.yaz(f"• ⚡ Konuşma sürerken önden gönderildi" + (f" (ara yazı: “{s['gorev'][:40]}”, düzeltildi)" if degisti else ""))
+        if bitti:
+            self.olc["model"] = dict(s["oturum"].olcum)
+            self.q.put(("bitti", None))
+
     def _ses_geldi(self, metin: str, zorla: bool):
+        s = self.spek
+        if s and not s["onay"]:
+            self.spek = None
+            uyandi, gorev = ses.uyandirma_ayir(metin)
+            gorev = gorev if uyandi else metin.strip()
+            gecerli = (not ses.anlamsiz(metin) and (uyandi or zorla) and gorev and not DUR.search(gorev)
+                       and not makro.bul(gorev))
+            if gecerli and not (s["bitti"] and uia.benzerlik(s["gorev"], gorev) < 0.9):
+                return self._spek_onayla(s, gorev, zorla)
+            self._spek_iptal(s)  # geçersiz/çok farklı: önden gönderilen atılır, aşağıda normal yol
         if self.soru_port:  # Claude'un sorusuna sesli cevap ("Claude" demeye gerek yok)
             return self._soruya_cevap(metin if not ses.anlamsiz(metin) else "")
         if ses.anlamsiz(metin):
@@ -355,6 +459,8 @@ class Uygulama:
         k, tip, x, y, metin = self.katman, o.get("tip"), o.get("x"), o.get("y"), o.get("metin")
         if tip == "bakiyor":
             k.dusunuyor("Ekrana bakıyor")
+        elif tip == "yapiyor":
+            k.yapiyor(metin or "Çalışıyor")
         elif tip in ("left_click", "double_click", "triple_click", "right_click", "middle_click"):
             k.yapiyor({"double_click": "Çift tıklıyor", "right_click": "Sağ tıklıyor"}.get(tip, "Tıklıyor"))
             if x is not None:
@@ -405,6 +511,7 @@ class Uygulama:
         g.see("end")
         g.config(state="disabled")
         if self.calisiyor and tag == "soz":
+            self._son_soz = metin
             self.katman.dusunuyor(metin.replace("\n", " ")[:90])
 
     # ---------- olaylar ----------
@@ -419,6 +526,8 @@ class Uygulama:
         self.root.after(400, self.bekci.baslat)
 
     def _durdur(self, mesaj: str):
+        if getattr(self, "_makro_dur", None):
+            self._makro_dur.set()
         kopru.durdur(self.surec)
         self.bekci.bitir()
         birakilan = self.bekci.serbest_birak()
@@ -473,11 +582,18 @@ class Uygulama:
                         self.katman.anliyor("")
                 elif tur == "ses_metin":
                     self._ses_geldi(*veri)
+                elif tur == "spek":
+                    self._spek_baslat()
                 elif tur == "katman":
                     if self.calisiyor:
                         self._katman_olay(veri)
                 elif tur == "bitti":
                     self.calisiyor = False
+                    SESLI.unlink(missing_ok=True)
+                    KAPI.unlink(missing_ok=True)
+                    if self._sesli_calisiyor and SESLI_OZET and self._son_soz:
+                        self._sesli_oku(self._son_soz)
+                    self._sesli_calisiyor = False
                     self.bekci.bitir()
                     self.bekci.serbest_birak()
                     self.soru_port = None
@@ -510,22 +626,24 @@ class Uygulama:
         if not gorev or gorev == self._yer_tutucu or self.calisiyor:
             return
         self.giris.delete(0, "end")
-        if getattr(self, "_ses_gorevi", False):
+        temiz = gorev
+        sesli = getattr(self, "_ses_gorevi", False)
+        if sesli:
             self._ses_gorevi = False
             gorev = f"{gorev}\n\n(Bu görev sesli komuttan yazıya çevrildi; duyma hataları olabilir. Küçük yazım hatalarını "
             gorev += "düzelt; ama ne istendiği belirsizse ekrandan tahmin edip uygulama, kullaniciya_sor ile sor.)"
+            vosk = (self.ara.metin if self.ara else "") or ""
+            if vosk and uia.benzerlik(vosk, temiz) < 0.85:
+                gorev += f"\n(İkinci tanıyıcı şöyle duydu: “{vosk}”.)"
         else:
             self.olc = {}
         ekran = getattr(self, "_hazir_ekran", None)
         self._hazir_ekran = None
-        self.calisiyor = True
-        self._durum("Çalışıyor", VURGU)
-        self.gizle()
-        self.katman.dusunuyor("Ekrana bakıyor")
+        self._gorev_hazirla(sesli)
 
-        self.bekci.baslat()
-        if self.dinleyici:
-            self.dinleyici.acik.set()  # çalışırken "dur" için hep dinle
+        adimlar = None if self.kuru else makro.bul(temiz)
+        if adimlar:
+            return self._makro_oynat(temiz, adimlar, gorev, ekran)
 
         def is_parcacigi():
             try:
@@ -536,12 +654,11 @@ class Uygulama:
                     self._ekran_hazirla()
                     b64 = self._hazir_ekran[1] if self._hazir_ekran else None
                     self._hazir_ekran = None
-                o = kopru.oturum(self.kuru)
+                o = kopru.sec(self.kuru)
                 self.olc["gonder"] = time.perf_counter()
                 self.olc["gonder_duvar"] = time.time()
-                kopru.calistir(gorev, self.kuru, lambda m: self.q.put(("log", m)),
-                               lambda p: setattr(self, "surec", p), ekran_jpeg_b64=b64,
-                               on_ilk=lambda m: self.q.put(("ilk", m)))
+                o.calistir(gorev, lambda m: self.q.put(("log", m)), lambda p: setattr(self, "surec", p),
+                           ekran_jpeg_b64=b64, on_ilk=lambda m: self.q.put(("ilk", m)), makro_anahtar=temiz)
                 self.olc["model"] = dict(o.olcum)
             except Exception as e:
                 self.q.put(("log", f"⚠ {e}"))
@@ -549,6 +666,80 @@ class Uygulama:
                 self.q.put(("bitti", None))
 
         threading.Thread(target=is_parcacigi, daemon=True).start()
+
+    def _gorev_hazirla(self, sesli: bool):
+        self.calisiyor = True
+        self._sesli_calisiyor = sesli
+        self._son_soz = ""
+        if sesli:
+            SESLI.write_text("1")
+        else:
+            SESLI.unlink(missing_ok=True)
+        self._durum("Çalışıyor", VURGU)
+        self.gizle()
+        self.katman.dusunuyor("Ekrana bakıyor")
+        self.bekci.baslat()
+        if self.dinleyici:
+            self.dinleyici.acik.set()  # çalışırken "dur" için hep dinle
+
+    def _makro_oynat(self, temiz: str, adimlar: list, gorev: str, ekran):
+        """Kayıtlı makroyu Claude'suz oynat; tutmazsa aynı görevi Claude'a ver."""
+        dur = threading.Event()
+        self._makro_dur = dur
+        self.yaz(f"▶ {temiz}  ⚡ makro")
+        t0 = time.perf_counter()
+
+        def is_():
+            try:
+                ok = makro.oynat(temiz, adimlar, lambda m: self.q.put(("log", m)), dur,
+                                 bildir=lambda o: self.q.put(("katman", {**o, "t": time.time()})))
+                if ok:
+                    self.q.put(("log", f"✔ Bitti (makro, {time.perf_counter() - t0:.1f} sn, Claude kullanılmadı)"))
+                elif not dur.is_set():
+                    o = kopru.sec(self.kuru)
+                    self.olc["gonder"] = time.perf_counter()
+                    self.olc["gonder_duvar"] = time.time()
+                    o.calistir(gorev + "\n\n(Kayıtlı makro yarıda kaldı; ekranın şimdiki haline bak ve görevi tamamla.)",
+                               lambda m: self.q.put(("log", m)), lambda p: setattr(self, "surec", p),
+                               on_ilk=lambda m: self.q.put(("ilk", m)), makro_anahtar=temiz)
+                    self.olc["model"] = dict(o.olcum)
+            except Exception as e:
+                self.q.put(("log", f"⚠ {e}"))
+            finally:
+                self._makro_dur = None
+                self.q.put(("bitti", None))
+
+        threading.Thread(target=is_, daemon=True).start()
+
+    def _sesli_oku(self, metin: str):
+        """Özeti Türkçe sesle okur (Windows'un Tolga sesi); okurken otomatik dinleme susar."""
+        metin = metin.strip()[:300]
+        if not metin:
+            return
+
+        def is_():
+            try:
+                import pythoncom
+                import win32com.client as w
+                pythoncom.CoInitialize()
+                v = w.Dispatch("SAPI.SpVoice")
+                kat = w.Dispatch("SAPI.SpObjectTokenCategory")
+                kat.SetId(r"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech_OneCore\Voices", False)
+                ses_ = kat.EnumerateTokens()
+                for i in range(ses_.Count):
+                    if "tr-TR" in ses_.Item(i).Id or "Turkish" in ses_.Item(i).GetDescription():
+                        v.Voice = ses_.Item(i)
+                        break
+                if self.dinleyici:
+                    self.dinleyici.acik.clear()
+                v.Speak(metin)
+            except Exception:
+                pass
+            finally:
+                if self.dinleyici and self.otomatik and not self.calisiyor:
+                    self.dinleyici.acik.set()
+
+        threading.Thread(target=is_, daemon=True).start()
 
     def _olcum_yaz(self):
         """Bu görevin aşama sürelerini günlüğe ve kayitlar/olcum-canli.jsonl'e yazar."""
@@ -584,7 +775,9 @@ class Uygulama:
 
     def kapat(self):
         self.bekci.kapat()
-        kopru.oturum(self.kuru).kapat()
+        if self.spek:
+            self._spek_iptal(self.spek)
+        kopru.kapat_hepsi()
         if self.dinleyici:
             self.dinleyici.kapat()
         keyboard.unhook_all()

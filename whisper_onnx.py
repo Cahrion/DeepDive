@@ -15,7 +15,9 @@ import numpy as np
 KOK = Path(__file__).parent
 DIZIN = KOK / "modeller" / "onnx-turbo"
 SAGLAYICI = os.environ.get("SKYDIVE_DML_SAGLAYICI", "DmlExecutionProvider")
-ISTEM = "DeepDive, ekrandaki Chrome sekmelerini kapat. Claude, Not Defteri'ni aç ve masaüstüne kaydet."
+ISTEM = ("DeepDive, ekrandaki Chrome sekmelerini kapat. Claude, Not Defteri'ni aç ve masaüstüne kaydet. "
+         "Claude, masaüstündeki resimler klasörünü aç. Hesap Makinesi'ni, Dosya Gezgini'ni ve Ayarlar'ı aç. "
+         "YouTube'da müzik aç, WhatsApp'ta mesaj yaz, Excel tablosunu indir.")
 
 
 class OnnxCevirici:

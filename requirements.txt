@@ -10,3 +10,5 @@ numpy
 faster-whisper
 vosk
 onnxruntime-directml
+uiautomation
+pywin32

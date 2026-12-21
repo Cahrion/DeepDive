@@ -17,6 +17,12 @@ Claude, ekranı görür ve senin yerine fareyi/klavyeyi kullanır. Beyin: bilgis
 - **Çalışırken de dinler**: “dur”, “durdur”, “yeter”, “iptal” dersen ara yazıdan anında yakalanır ve durur (Claude demene gerek yok).
 - **Belirsiz komutta sorar**: Claude emin değilse tepede soru çıkar; sesle (Claude demeden) ya da pencereye yazıp Enter ile cevaplarsın.
 - Konuşma bitti saymak için sessizlik: 0,6 sn (`set SKYDIVE_SESSIZLIK=0.8` ile uzatılır).
+- **Konuşurken önden gönderim**: konuşma başlar başlamaz ekran alınır; ilk kısa duraklamada (0,3 sn) ara yazı + ekran
+  Claude'a gider, Claude Whisper bitmeden düşünüp ilk adımı planlar. Eylemler `kapi.flag` silinene, yani kesin metin
+  gelene kadar bekletilir. Kesin metin aynıysa adım hemen yapılır; farklıysa ilk adım yapılmaz, Claude kesin komutla yeniden
+  planlar; “Claude” denmemişse önden gönderilen atılır. Kapatmak için: `set SKYDIVE_ONDEN=0`.
+- **Sesli onay**: sesli görevde riskli adım geri sayımla değil, açık “evet” ile yapılır (30 sn cevap yoksa iptal).
+- **Sesli özet**: sesli görev bitince Claude'un son cümlesi Türkçe (Tolga) okunur. Kapatmak için `set SKYDIVE_SESLI_OZET=0`.
 
 ## Görünüm
 - **DeepDive**: ekranın tepesinde, ortada küçük komut kutusu. 🎙'a tıkla (ya da Ctrl+Shift+Space): kutu kaybolur, tepede DeepDive logosu ve söylediklerin çıkar. ≡ günlüğü açar.
@@ -31,6 +37,13 @@ Claude'un kendi tıklamaları/tuşları sayılmaz (Windows "enjekte" bayrağıyl
 tuş ve düğmeler (Ctrl, Shift, sol tık…) bırakılır, takılı kalmaz.
 
 ## Hız
+- **Pikselsiz araçlar**: `uygulama_ac` (Başlat menüsündeki ada göre, Türkçe adlarla), `url_ac` (adres ya da Google araması),
+  `ogeleri_listele` / `ogeye_tikla` (Windows UI Automation: düğme/menü/sekmeye adıyla tıklama). Not Defteri'ni açmak 7 tur yerine 2–3 tur.
+- **Bağlam**: görev bitince Claude oturumu 90 sn açık kalır; o arada gelen “şimdi onu kaydet” gibi komut öncekini bilir
+  (`SKYDIVE_BAGLAM_SN`). Hazırda 2 Claude süreci bekler (`SKYDIVE_HAVUZ`).
+- **Makro**: yalnız koordinatsız adımlarla (uygulama_ac, url_ac, ogeye_tikla, yaz, tus) biten görev `makrolar.json`'a kaydedilir;
+  aynı komut tekrar gelince Claude beklenmeden ~1–2 sn'de yerelde oynatılır. Bir öğe bulunamazsa makro silinir, görev Claude'a geçer.
+  Kapatmak için `set SKYDIVE_MAKRO=0`; unutturmak için `makrolar.json`'dan satırı sil.
 - Claude arka planda hazır bekler; görevle birlikte **o anki ekran görüntüsü** gider (konuşma biter bitmez, çeviriyle aynı anda alınır), Claude ayrıca istemek için tur harcamaz.
 - **Refleks aracı** (`degisince_tikla`): Claude "şu bölgede bir şey belirince tıkla" diye önceden planlar; ekranı yerel döngü ~20 ms'de bir izler ve değişince model beklenmeden tıklar.
 - Her görevden sonra günlükte `⏱ sessizlik · STT · ilk yanıt · ilk eylem · söz sonu→eylem` satırı çıkar; hepsi `kayitlar/olcum-canli.jsonl`'e de yazılır.
@@ -46,10 +59,13 @@ tuş ve düğmeler (Ctrl, Shift, sol tık…) bırakılır, takılı kalmaz.
 | Fareyi sol üst köşeye at | Acil durdurma |
 
 ## Güvenlik
-- Gönderme, silme, ödeme, form gönderme, ayar değiştirme öncesi 5 sn geri sayım çıkar; iptal edilmezse yapılır.
+- Gönderme, silme, ödeme, form gönderme, ayar değiştirme öncesi 5 sn geri sayım çıkar; iptal edilmezse yapılır (sesli görevde açık “evet” gerekir).
+- **Yerel koruma**: Claude onay istemeyi unutsa bile, tıklanacak öğenin adı “Gönder / Sil / Öde / Satın al / Yayınla…” ise
+  (UI Automation ile okunur) son 30 sn'de onay alınmadıysa tıklama yapılmaz.
+- Metin panodan değil, Unicode tuş olaylarıyla yazılır: Win+V geçmişine bir şey düşmez.
 - Parola/kart/kimlik yazmaz, alım-satım ve para transferi yapmaz (sistem talimatında).
 - Her adım `kayitlar/` içinde `.jsonl` olarak saklanır (ekran görüntüsü kaydedilmez).
-- Yalnız ana ekranı (0,0 noktasını içeren monitör) görür ve kullanır.
+- Varsayılan olarak ana ekranı (0,0 noktasını içeren monitör) görür; Claude `ekran_sec` ile başka monitöre geçebilir.
 
 ## Giriş
 Bir kez terminalde: `claude auth login` (claude.ai hesabınla). Kullanım aboneliğinin limitinden düşer.
@@ -63,6 +79,8 @@ Bir kez terminalde: `claude auth login` (claude.ai hesabınla). Kullanım abonel
 - `whisper_onnx.py` – Whisper'ı ekran kartında (DirectML) çalıştırır
 - `mudahale.py` – kullanıcı müdahalesini algılar, takılı tuşları bırakır
 - `refleks.py` – ekran değişince yerelde anında tıklama
+- `uia.py` – uygulama/adres açma, pencere öğelerini adıyla bulma, riskli düğme denetimi
+- `makro.py` – başarılı görevleri kaydedip Claude'suz oynatma
 - `olcum.py`, `kayit_al.py` – gecikme ve doğruluk ölçümleri
 - `katman.py` – tepe hapı ve Claude imleci
 - `ajan.py` – ekran görüntüsü + fare/klavye uygulayıcı (ayrıca API ile tek başına da çalışır)

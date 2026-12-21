@@ -18,6 +18,10 @@ PY = sys.executable.replace("pythonw.exe", "python.exe")
 SISTEM = """Sen kullanıcının Windows bilgisayarını onun adına kullanan bir masaüstü ajanısın. Türkçe ve kısa yaz.
 Yalnız mcp__masaustu araçlarını kullan. Görevle birlikte güncel ekran görüntüsü gelirse yeniden alma, hemen eyleme geç; gelmezse ilk iş ekran_goruntusu al.
 - Hız önemli: basit görevde tek cümle bile yazmadan ilk eylemi yap. Emin olduğun ardışık adımları (ör. tıkla, yaz, Enter) arada ekran almadan art arda yap; sonra bir kez kontrol et.
+- Uygulama açmak için Başlat menüsü yerine uygulama_ac, web sitesi/arama için url_ac kullan. Düğme, menü, sekme ve alanlara mümkünse ogeye_tikla ile adıyla tıkla; olmazsa koordinatla tikla.
+- Bir araç RİSKLİ derse onay_iste çağır, onaylanırsa aynı adımı tekrarla.
+- Görev "KONUŞMA SÜRERKEN ara tanıyıcıdan alındı" diyorsa taslaktır: bir araç sonucunda "kesin komut" ya da "Komut değişti" notu gelirse bu, kullanıcının konuşmasının kesin yazısıdır (DeepDive uygulamasından gelir, ekrandan değil); taslağı bırak ve kesin komutu yap.
+- Önceki görevler bu konuşmada duruyorsa kullanıcının "onu, şimdi, bunu" gibi sözleri onlara gönderme yapabilir.
 - Bir şeyin belirmesini/yüklenmesini beklerken bekle yerine degisince_tikla kullan (tikla=false ile yalnız bekler).
 - Komut belirsizse, eksikse ya da ekranda birden çok uygun hedef varsa ekrandan tahmin edip uygulama: kullaniciya_sor ile kısa bir soru sor.
 - Geri alınamaz bir adımdan ÖNCE (mesaj/e-posta göndermek, silmek, satın almak, ödemek, form göndermek, yayınlamak, ayar değiştirmek) onay_iste çağır; sonuç iptal ise yapma.
@@ -32,7 +36,7 @@ KURU MOD (deneme): fare/klavye eylemleri gerçekten uygulanmıyor, ekran değiş
 Her adımı bir kez, gerçekte yapacağın sırayla çağır; ekranın değiştiğini varsayarak planı sonuna kadar götür ve sonunda ne yapacağını özetle."""
 
 ARACLAR = ["ekran_goruntusu", "yakinlastir", "tikla", "surukle", "fare_tasi", "kaydir", "yaz", "tus", "bekle", "onay_iste",
-           "degisince_tikla", "kullaniciya_sor"]
+           "degisince_tikla", "kullaniciya_sor", "uygulama_ac", "url_ac", "ogeleri_listele", "ogeye_tikla", "ekran_sec"]
 ETIKET = {"tikla": "🖱", "surukle": "🖱", "fare_tasi": "🖱", "kaydir": "🖱", "yaz": "⌨", "tus": "⌨", "onay_iste": "⏳", "bekle": "…"}
 
 
@@ -41,6 +45,16 @@ def okunur(ad: str, g: dict) -> str | None:
     kisalt = lambda t, n=60: (t[:n] + "…") if len(t) > n else t
     if ad in ("ekran_goruntusu", "yakinlastir"):
         return None
+    if ad == "uygulama_ac":
+        return f"🖱 Uygulama aç  · {g.get('ad')}"
+    if ad == "url_ac":
+        return f"🖱 Adres aç  · {kisalt(str(g.get('adres', '')))}"
+    if ad == "ogeleri_listele":
+        return "… Pencere öğelerini okuyor"
+    if ad == "ogeye_tikla":
+        return f"🖱 Tık  · “{g.get('ad')}”" + (f" ({g['tur']})" if g.get("tur") else "")
+    if ad == "ekran_sec":
+        return f"• Monitör {g.get('no', 0)}"
     if ad == "tikla":
         tur = {"right": "Sağ tık", "middle": "Orta tık"}.get(g.get("dugme"), {2: "Çift tık", 3: "Üçlü tık"}.get(g.get("adet"), "Tık"))
         mod = f" ({g['mod']} basılı)" if g.get("mod") else ""
@@ -103,41 +117,96 @@ def komut(kuru: bool) -> list[str]:
     return k
 
 
+BAGLAM_SN = float(os.environ.get("SKYDIVE_BAGLAM_SN", "90"))  # bu süre içinde gelen görev öncekinin bağlamını görür
+HAVUZ = int(os.environ.get("SKYDIVE_HAVUZ", "2"))  # hazır bekleyen claude süreci sayısı (önden gönderim için 2)
+KAPI = KOK / "kapi.flag"
+KESIN = KOK / "kesin-metin.txt"
+HATA_ON = ("HATA", "RİSKLİ", "DURDURULDU")
+
+
 class Oturum:
     """Arka planda hazır bekleyen bir claude süreci: görev gelince açılış beklenmez (~7 sn kazanç).
-    Her görevden sonra temiz bir yenisi ısıtılır."""
+    Görev bitince süreç BAGLAM_SN boyunca açık kalır: o arada gelen görev aynı konuşmaya eklenir
+    ("şimdi onu kaydet" çalışır). Süre dolunca kapatılıp temiz bir yenisi ısıtılır."""
 
     def __init__(self, kuru: bool):
         self.kuru = kuru
         self.p: subprocess.Popen | None = None
         self._kilit = threading.Lock()
+        self.mesgul = False
+        self.gorev_sayisi = 0
+        self.son_bitis = 0.0
+        self.olcum: dict = {}
+        self.makro_anahtar: str | None = None
+
+    def canli(self) -> bool:
+        return bool(self.p and self.p.poll() is None)
+
+    def baglamli(self) -> bool:
+        return self.canli() and self.gorev_sayisi > 0 and time.time() - self.son_bitis < BAGLAM_SN
 
     def isit(self):
         with self._kilit:
-            if self.p and self.p.poll() is None:
+            if self.canli():
                 return
             env = dict(os.environ, PYTHONIOENCODING="utf-8")
             env.pop("ANTHROPIC_API_KEY", None)  # abonelik girişi kullanılsın
-            self._hata = open(KOK / "claude-hata.log", "w", encoding="utf-8")
+            if getattr(self, "_hata", None):
+                self._hata.close()
+            self._hata = open(KOK / f"claude-hata-{id(self) % 1000}.log", "w", encoding="utf-8")
+            self.gorev_sayisi = 0
             self.p = subprocess.Popen(komut(self.kuru), cwd=KOK, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=self._hata, env=env, text=True, encoding="utf-8", errors="replace",
                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
+    def _yenile(self):
+        """Bağlamı at, temiz süreç ısıt."""
+        with self._kilit:
+            if self.canli():
+                subprocess.run(["taskkill", "/PID", str(self.p.pid), "/T", "/F"], capture_output=True)
+        self.isit()
+
+    def _sure_dolunca(self, bitis: float):
+        time.sleep(BAGLAM_SN + 0.5)
+        if not self.mesgul and self.son_bitis == bitis:
+            self._yenile()
+
     def calistir(self, gorev: str, log: Callable[[str], None], surec_al=lambda p: None,
-                 ekran_jpeg_b64: str | None = None, on_ilk: Callable[[str], None] | None = None) -> int:
+                 ekran_jpeg_b64: str | None = None, on_ilk: Callable[[str], None] | None = None,
+                 kapi: bool = False, makro_anahtar: str | None = None) -> int:
         """ekran_jpeg_b64: görevle birlikte gönderilen güncel ekran (model ayrıca istemek için bir tur harcamaz).
         on_ilk(metin): modelin ilk metin parçası gelir gelmez (görünür ilk yanıt) çağrılır.
+        kapi=True: görev önden gönderilir, eylemler kapi.flag silinene kadar bekler.
         Süreler self.olcum içinde (perf_counter, saniye)."""
+        self.mesgul = True
+        try:
+            return self._calistir(gorev, log, surec_al, ekran_jpeg_b64, on_ilk, kapi, makro_anahtar)
+        finally:
+            self.mesgul = False
+
+    def _calistir(self, gorev, log, surec_al, ekran_jpeg_b64, on_ilk, kapi, makro_anahtar) -> int:
         DURDUR.unlink(missing_ok=True)
+        KESIN.unlink(missing_ok=True)  # önceki önden gönderimden kalan kesin metin
+        if kapi:
+            KAPI.write_text("1")
+        else:
+            KAPI.unlink(missing_ok=True)
+        if self.gorev_sayisi and not self.baglamli():
+            self._yenile()  # bağlam süresi dolmuş: soğuk ama temiz (normalde zamanlayıcı önceden yeniler)
         self.isit()
         p = self.p
         surec_al(p)
-        log(f"▶ {gorev.splitlines()[0]}" + ("  (kuru)" if self.kuru else ""))
+        onceki_baglam = self.gorev_sayisi > 0
+        self.makro_anahtar = makro_anahtar or gorev.splitlines()[0]
+        log(f"▶ {gorev.splitlines()[0]}" + ("  (kuru)" if self.kuru else "") + ("  ↩ bağlamlı" if onceki_baglam else ""))
         icerik: list | str = gorev
         if ekran_jpeg_b64:
             icerik = [{"type": "text", "text": gorev + "\n\n(Güncel ekran görüntüsü ekte; koordinatlar bu görüntünün piksel uzayında.)"},
                       {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": ekran_jpeg_b64}}]
         m = self.olcum = {"gonder": time.perf_counter(), "gonder_duvar": time.time()}
+        eylemler: list[tuple[str, dict]] = []
+        bozuk = False
+        basarili = None
         try:
             p.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": icerik}},
                                      ensure_ascii=False) + "\n")
@@ -185,52 +254,99 @@ class Oturum:
                         log(f"💬 {b['text'].strip()}")
                     elif b.get("type") == "tool_use":
                         ad = b.get("name", "").replace("mcp__masaustu__", "")
+                        eylemler.append((ad, b.get("input", {}) or {}))
                         if ad not in ("ekran_goruntusu", "yakinlastir"):
                             m.setdefault("ilk_eylem_hazir", simdi)  # araç girdisi tamam, MCP'ye gidiyor
                         satir_ = okunur(ad, b.get("input", {}))
                         if satir_:
                             log(satir_)
+            elif t == "user":  # araç sonuçları: hata/engel/düzeltme varsa bu görev makro olamaz
+                for b in o.get("message", {}).get("content", []) or []:
+                    if not isinstance(b, dict) or b.get("type") != "tool_result":
+                        continue
+                    c = b.get("content")
+                    metin = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c or [] if isinstance(x, dict))
+                    if b.get("is_error") or metin.lstrip().startswith(HATA_ON) or "Komut değişti" in metin:
+                        bozuk = True
             elif t == "result":
                 m["bitti"] = simdi
                 m["tur"] = o.get("num_turns")
                 m["usage"] = o.get("usage") or {}
                 m["maliyet_usd"] = o.get("total_cost_usd")
-                if o.get("is_error") or o.get("subtype") != "success":
+                basarili = not (o.get("is_error") or o.get("subtype") != "success")
+                if not basarili:
                     log(f"⚠ {str(o.get('result') or o.get('subtype'))[:300]}")
                 else:
                     log(f"✔ Bitti ({o.get('num_turns')} tur, {o.get('duration_ms', 0) / 1000:.1f} sn)")
                 break
-        try:
-            p.stdin.close()
-        except OSError:
-            pass
-        kod = p.wait()
-        if kod and not DURDUR.exists():
+        KAPI.unlink(missing_ok=True)
+        if basarili and not self.kuru and not onceki_baglam and not bozuk and not DURDUR.exists():
             try:
-                hata = (KOK / "claude-hata.log").read_text(encoding="utf-8").strip()
+                import makro
+                if makro.kaydet(self.makro_anahtar, eylemler):
+                    log("• ⚡ Makro olarak kaydedildi: bir dahaki sefere Claude beklenmeden yapılır")
+            except Exception as e:
+                log(f"• makro kaydedilemedi: {e}")
+        if basarili and self.canli() and not DURDUR.exists() and BAGLAM_SN > 0:
+            # süreç açık kalır: kısa süre içinde gelen görev bağlamı görür
+            self.gorev_sayisi += 1
+            self.son_bitis = bitis = time.time()
+            threading.Thread(target=self._sure_dolunca, args=(bitis,), daemon=True).start()
+            return 0
+        if not basarili and not DURDUR.exists() and not self.canli():
+            try:
+                hata = Path(self._hata.name).read_text(encoding="utf-8").strip()
                 if hata:
                     log(f"⚠ claude: {hata[-400:]}")
             except OSError:
                 pass
-        threading.Thread(target=self.isit, daemon=True).start()  # sonraki göreve hazır ol
-        return kod
+        threading.Thread(target=self._yenile, daemon=True).start()  # sonraki göreve temiz hazır ol
+        return 0 if basarili else 1
 
     def kapat(self):
         durdur(self.p)
         DURDUR.unlink(missing_ok=True)
+        KAPI.unlink(missing_ok=True)
 
 
-_oturumlar: dict[bool, Oturum] = {}
+_havuzlar: dict[bool, list[Oturum]] = {}
+_secim_kilidi = threading.Lock()
 
 
-def oturum(kuru: bool) -> Oturum:
-    if kuru not in _oturumlar:
-        _oturumlar[kuru] = Oturum(kuru)
-    return _oturumlar[kuru]
+def havuz(kuru: bool) -> list[Oturum]:
+    if kuru not in _havuzlar:
+        _havuzlar[kuru] = [Oturum(kuru) for _ in range(max(1, HAVUZ))]
+    return _havuzlar[kuru]
+
+
+def isit(kuru: bool):
+    for o in havuz(kuru):
+        threading.Thread(target=o.isit, daemon=True).start()
+
+
+def sec(kuru: bool) -> Oturum:
+    """Boştaki oturumlardan: önce bağlamı süren, sonra hazır (temiz) olan, yoksa ilki. Seçilen meşgul işaretlenir."""
+    with _secim_kilidi:
+        bos = [o for o in havuz(kuru) if not o.mesgul] or havuz(kuru)
+        o = (next((o for o in bos if o.baglamli()), None) or next((o for o in bos if o.canli() and not o.gorev_sayisi), None)
+             or bos[0])
+        o.mesgul = True
+        return o
+
+
+def oturum(kuru: bool) -> Oturum:  # eski arayüz uyumu
+    return havuz(kuru)[0]
 
 
 def calistir(gorev: str, kuru: bool, log: Callable[[str], None], surec_al=lambda p: None, **k) -> int:
-    return oturum(kuru).calistir(gorev, log, surec_al, **k)
+    return sec(kuru).calistir(gorev, log, surec_al, **k)
+
+
+def kapat_hepsi():
+    for h in _havuzlar.values():
+        for o in h:
+            o.kapat()
+    DURDUR.unlink(missing_ok=True)
 
 
 def durdur(p: subprocess.Popen | None):
@@ -243,4 +359,9 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     bay = {"--kuru"}
     g = " ".join(a for a in sys.argv[1:] if a not in bay) or input("Görev: ")
-    sys.exit(calistir(g, "--kuru" in sys.argv, print))
+    o = havuz("--kuru" in sys.argv)[0]
+    try:
+        kod = o.calistir(g, print)
+    finally:
+        o.kapat()
+    sys.exit(kod)
