@@ -1,127 +1,167 @@
-# DeepDive (masaüstü ajanı)
+# DeepDive (desktop agent)
 
-DeepDive ekranı görür ve senin yerine fareyi/klavyeyi kullanır. Beyin: bilgisayardaki **Claude Code** (`claude -p`).
-Bağlantıyı ilk açılışta sen seçersin: kendi **Anthropic API anahtarın** ya da kendi **Claude Code girişin**.
+DeepDive sees your screen and uses the mouse and keyboard for you. The brain is **Claude Code** on your computer (`claude -p`).
+You choose the connection on first launch: your own **Anthropic API key** or your own **Claude Code login**.
 
-> **Uyarı:** DeepDive bağımsız, resmî olmayan bir projedir. Anthropic ile bir bağlantısı yoktur; Anthropic tarafından
-> onaylanmamış ya da desteklenmemiştir. “Claude” ve “Claude Code” Anthropic PBC'nin ticari markalarıdır; burada yalnızca
-> DeepDive'ın birlikte çalıştığı yazılımı belirtmek için geçer.
+> **Notice:** DeepDive is an independent, unofficial project. It is not affiliated with, endorsed or supported by
+> Anthropic. “Claude” and “Claude Code” are trademarks of Anthropic PBC and are used here only to name the software
+> DeepDive works with.
 >
-> DeepDive bilgisayarını senin adına kontrol eder: tıklar, yazar, uygulama açar. Yapay zekâ hata yapabilir. Önemli
-> verilerin olduğu bilgisayarda dikkatli kullan, çalışırken başında ol. Kullanımdan doğan sonuçlar senin
-> sorumluluğundadır; yazılım “olduğu gibi”, hiçbir garanti olmadan verilir (bkz. [LICENSE](LICENSE)).
+> DeepDive controls your computer on your behalf: it clicks, types and opens apps. AI can make mistakes. Be careful on a
+> computer with important data and stay with it while it works. You are responsible for the results of using it; the
+> software is provided “as is”, without any warranty (see [LICENSE](LICENSE)).
 >
-> Anthropic hizmetlerini kullanırken [Anthropic koşullarına](https://www.anthropic.com/legal) uymak sana düşer.
-> Claude aboneliğinin (Free/Pro/Max) üçüncü taraf araçlarla kullanımı bu koşullarla sınırlanabilir; emin değilsen
-> API anahtarı seçeneğini kullan.
+> When using Anthropic services you must follow [Anthropic's terms](https://www.anthropic.com/legal). Using a Claude
+> subscription (Free/Pro/Max) with third-party tools may be limited by those terms; if unsure, use the API key option.
 
-## Kurulum
+## Languages
+DeepDive works in every language Whisper supports (~60). Pick one in the first-run setup or any time with the **🌐**
+button in the command box. The choice sets:
+- the **interface** text (`locales/<code>.json`; languages without a file show the English interface),
+- **speech recognition** (Whisper language token and example prompt; Vosk live-transcript model, downloaded on demand),
+- **DeepDive's replies** (the system prompt tells Claude which language to answer in),
+- voice **vocabulary**: stop / exit / yes / no words, app name aliases, risky button names (`_words` in the locale file).
+
+Bundled interface translations: English, Turkish and several machine-generated ones. Add or refresh a language with
+Claude Code:
+```powershell
+.venv\Scripts\python.exe tools\make_locale.py fr es
+```
+`--all` generates every missing language; keys and `{placeholders}` are checked before a file is written.
+
+## Installation
 1. Windows 10/11, Python 3.12.
-2. Claude Code: PowerShell'de `irm https://claude.ai/install.ps1 | iex`
-3. Proje klasöründe:
+2. Claude Code, in PowerShell: `irm https://claude.ai/install.ps1 | iex`
+3. In the project folder:
    ```powershell
    py -3.12 -m venv .venv
    .venv\Scripts\pip install -r requirements.txt
    ```
-4. `baslat.bat` ile aç. **İlk açılışta kurulum penceresi çıkar:**
-   - **Bağlantı**: Anthropic API anahtarı (console.anthropic.com → API Keys; Windows şifrelemesiyle yalnız bu
-     bilgisayarda saklanır, ücret senin hesabına yazılır) ya da kendi Claude Code girişin.
-   - **Sesli komut**: mikrofon dinlensin mi? İstersen **sesini tanıt**: 3 kısa cümle okursun; mikrofon seviyen ve
-     “DeepDive” sözünü senin sesinden nasıl duyduğu kaydedilir, böylece seni daha iyi anlar. Ses kayıtları saklanmaz.
-5. Ayarlar `ayarlar.json`'da durur (git'e girmez). Kurulumu yeniden açmak için `baslat.bat --kurulum` ya da `ayarlar.json`'ı sil.
+4. Start with `start.bat`. **A setup window appears on first launch:**
+   - **Language** (defaults to your Windows language).
+   - **Connection**: an Anthropic API key (console.anthropic.com → API Keys; stored only on this computer with Windows
+     encryption, usage billed to your account) or your own Claude Code login.
+   - **Voice commands**: listen to the microphone? Optionally **calibrate your voice**: you read 3 short sentences; your
+     microphone level and how “DeepDive” sounds in your voice are saved so it understands you better. Recordings are not kept.
+5. Settings live in `settings.json` (not in git). Reopen setup with `start.bat --setup` or delete `settings.json`.
 
-Ses modelleri (Whisper, Vosk) ilk kullanımda `modeller/` klasörüne indirilir (~1,6 GB).
+Speech models (Whisper, Vosk) are downloaded to `models/` on first use (~1.6 GB).
+Coming from an older Turkish version? `ayarlar.json`, `modeller/` and `kayitlar/` are renamed automatically on first start.
 
-## Başlatma
-- `baslat.bat` → pencere açılır. Görevi yaz, Enter.
-- `baslat-kuru.bat` → DeepDive karar verir ama fare/klavye **hareket etmez**, sadece yazılır (deneme için).
-- Komut satırı: `.venv\Scripts\python.exe claude_kopru.py --kuru "Not Defteri'ni aç"`
+## Starting
+- `start.bat` → the command box opens. Type a task, press Enter.
+- `start-dry.bat` → DeepDive decides but the mouse/keyboard **do not move**; actions are only logged (for testing).
+- Command line: `.venv\Scripts\python.exe claude_bridge.py --dry "Open Notepad"`
 
-## Sesle kullanım
-- **“DeepDive, …” de**: mikrofon sürekli dinler; cümle “DeepDive” ile başlıyorsa görev olarak alınır, sustuğunda kendisi gönderir. Çalışırken “DeepDive, dur” der durdurursun.
-- **Ctrl+Shift+Space**: bir kez bas ve konuş; “DeepDive” demene gerek yok, susunca gider.
-- **🎙** (yeşil = otomatik dinleme açık): tıklayınca otomatik dinlemeyi aç/kapat.
-- **Konuşurken canlı yazı**: tepedeki hapta söylediklerin ~0,25 sn'de bir yazılır (Vosk, küçük Türkçe model). Bu ara yazıdır; asıl metin konuşma bitince Whisper'dan gelir.
-- **Asıl yazıya çevirme ekran kartında** (Whisper `large-v3-turbo`, ONNX + DirectML): bir cümle ≈ 0,56 sn. 0,3 sn susunca çeviri **erken** başlar; konuşmaya devam edersen atılır.
-  Hızın sırrı **kısa pencere**: Whisper normalde her seferinde 30 sn'lik pencereyi işler (kodlayıcı 1,7 sn); `kisa_kodlayici.py`
-  kodlayıcının 10 sn'lik sabit boyutlu kopyasını üretir (`encoder_model_fp16_1000.onnx`, ilk açılışta kendiliğinden, 0,33 sn).
-  18 kayıtta kelime hata oranı %29,1 → %30,8, süre 1,96 → 0,56 sn. 9,5 sn'den uzun konuşmada tam kodlayıcı o an yüklenir.
-  Eski davranış için: `set SKYDIVE_KISA_KARE=0`.
-  Ekran kartı modeli yoksa işlemciye döner (≈ 10–12 sn). Zorlamak için: `set SKYDIVE_STT=cpu` / `dml`.
-- **Çalışırken de dinler**: “dur”, “durdur”, “yeter”, “iptal” dersen ara yazıdan anında yakalanır ve durur (“DeepDive” demene gerek yok).
-- **Sesli sohbet**: bir kez “DeepDive, …” deyince sohbet açık kalır; sonraki komutları “DeepDive” demeden söylersin.
-  “Çıkış” (ya da “yazıya geç”, “bu kadar”) deyince, 🎙'a tıklayınca veya kutuya yazıp Enter'a basınca yazılı moda dönülür.
-- **Belirsiz komutta sorar**: DeepDive emin değilse tepede soru çıkar; sesle (“DeepDive” demeden) ya da pencereye yazıp Enter ile cevaplarsın.
-- Konuşma bitti saymak için sessizlik: 0,6 sn (`set SKYDIVE_SESSIZLIK=0.8` ile uzatılır).
-- **Konuşurken önden gönderim (varsayılan kapalı)**: ilk kısa duraklamada taslak metin + ekran modele gider, eylemler
-  `kapi.flag` silinene (kesin metin gelene) kadar bekletilir. Ölçümde kazanç çıkmadı: Vosk taslağı komutları yanlış duyuyor
-  (“Claude, Not Defteri'ni aç” → “pilot motifleri ağaç”), küçük Whisper işlemcide 3 sn sürüyor; kısa pencereli büyük Whisper
-  kesin metni zaten ~0,9 sn'de veriyor. Denemek için: `set SKYDIVE_ONDEN=1` (taslak küçük Whisper'dan gelir).
-- **Sesli onay**: sesli görevde riskli adım geri sayımla değil, açık “evet” ile yapılır (30 sn cevap yoksa iptal).
-- **Gizlilik**: ses bu bilgisayarda yazıya çevrilir, hiçbir yere gönderilmez. Modele yalnız yazıya dönmüş komut ve ekran görüntüsü gider.
+## Using it
+- **Tasks**: “open Notepad and type hello” — it does it and reports in one sentence.
+- **Questions**: “what does this error mean?” — it answers without touching anything; the answer appears as a card at
+  the bottom of the screen.
+- **Where to click**: “where do I change the language?” — it **marks** the spot on screen (“Click here”) without clicking.
+  Esc removes the card and the marks.
 
-## Görünüm
-- Ekranın tepesinde, ortada küçük komut kutusu. 🎙'a tıkla (ya da Ctrl+Shift+Space): kutu kaybolur, tepede DeepDive logosu ve söylediklerin çıkar. ≡ günlüğü açar.
-- Logo ve imleç: içinde kıvılcım olan ok imleç (`logo.py`, `deepdive.ico`). Animasyon yok; katman boştayken çizim yapmaz.
-- Tepede hap: dinlerken canlı ses dalgası, düşünürken noktalar, iş yaparken ne yaptığı.
-- Ekranda **DeepDive imleci**: tıklayacağı yere süzülür, tıklayınca dalga çıkar, yazarken yazdığı metin balonda harf harf görünür.
-- Gerçek fare tıklama anında hedefe gidip hemen eski yerine döner. Katman ve pencere ekran görüntüsüne girmez.
+## Voice
+- **Say “DeepDive, …”**: the microphone listens all the time; a sentence starting with “DeepDive” becomes a task and is
+  sent when you stop talking. Say “DeepDive, stop” while it works to stop it.
+- **Ctrl+Shift+Space**: press once and speak; no need to say “DeepDive”, it goes when you stop.
+- **🎙** (green = auto-listening on): click for voice mode, right-click to toggle auto-listening.
+- **Live text while speaking**: what you say appears every ~0.25 s (Vosk). This is a draft; the final text comes from
+  Whisper when you finish.
+- **Final transcription on the GPU** (Whisper `large-v3-turbo`, ONNX + DirectML): one sentence ≈ 0.56 s. Transcription
+  starts **early** after 0.3 s of silence and is dropped if you keep talking. The trick is a **short window**: Whisper
+  normally processes a 30 s window each time (encoder 1.7 s); `short_encoder.py` builds a fixed 10 s copy of the encoder
+  (`encoder_model_fp16_1000.onnx`, automatically on first start, 0.33 s). Speech longer than 9.5 s loads the full encoder.
+  Old behaviour: `set SKYDIVE_SHORT_FRAMES=0`. Without a GPU model it falls back to the CPU (≈ 10–12 s).
+  Force a backend: `set SKYDIVE_STT=cpu` / `dml`.
+- **Listens while working too**: stop words (“stop”, “cancel”, “enough”, or your language's) are caught from the live
+  text immediately (no need to say “DeepDive”).
+- **Voice conversation**: after one “DeepDive, …” the conversation stays open; later commands need no “DeepDive”.
+  Say “exit” (or “switch to typing”, “that's all”), click 🎙, or type and press Enter to go back to typed mode.
+- **Asks when unsure**: if a command is ambiguous a question appears; answer by voice (without “DeepDive”) or type it.
+- Silence that ends an utterance: 0.6 s (`set SKYDIVE_SILENCE=0.8` to lengthen).
+- **Speculative sending (off by default)**: at the first short pause a draft + screenshot go to the model, and actions
+  wait until `gate.flag` is deleted (the final text arrives). No gain was measured: the short-window Whisper already
+  gives the final text in ~0.9 s. Try it with `set SKYDIVE_SPECULATIVE=1`.
+- **Voice approval**: in a voice task a risky step needs an explicit “yes”, not a countdown (cancelled after 30 s).
+- **Privacy**: speech is transcribed on this computer and never sent anywhere. Only the transcribed command and a
+  screenshot go to the model.
 
-## Müdahale = durdur
-Görev çalışırken **fareyi oynatır, tıklar ya da bir tuşa basarsan** DeepDive hemen durur ve kontrol sana geçer.
-Kendi tıklamaları/tuşları sayılmaz (Windows "enjekte" bayrağıyla ayrılır). Durunca basılı bıraktığı
-tuş ve düğmeler (Ctrl, Shift, sol tık…) bırakılır, takılı kalmaz.
+## Look
+- A small command box at the top center. Click 🎙 (or Ctrl+Shift+Space): the box hides and the DeepDive logo with the
+  status appears. ≡ opens the log, 🌐 picks the language.
+- The logo and icon are rendered in Blender (`blender_logo.py`, then `python logo.py --blender <folder>`).
+- A pill at the top: thinking dots, or what it is doing.
+- The **DeepDive cursor** on screen glides to where it will click, ripples on click, and shows typed text in a bubble.
+- The real mouse jumps to the target only at the moment of the click and returns. The overlay and the box never appear
+  in screenshots.
 
-## Hız
-- **Pikselsiz araçlar**: `uygulama_ac` (Başlat menüsündeki ada göre, Türkçe adlarla), `url_ac` (adres ya da Google araması),
-  `ogeleri_listele` / `ogeye_tikla` (Windows UI Automation: düğme/menü/sekmeye adıyla tıklama). Not Defteri'ni açmak 7 tur yerine 2–3 tur.
-- **Bağlam**: görev bitince oturum 90 sn açık kalır; o arada gelen “şimdi onu kaydet” gibi komut öncekini bilir
-  (`SKYDIVE_BAGLAM_SN`). Hazırda 2 Claude Code süreci bekler (`SKYDIVE_HAVUZ`).
-- **Makro**: yalnız koordinatsız adımlarla (uygulama_ac, url_ac, ogeye_tikla, yaz, tus) biten görev `makrolar.json`'a kaydedilir;
-  aynı komut tekrar gelince yapay zekâ beklenmeden ~1–2 sn'de yerelde oynatılır. Bir öğe bulunamazsa makro silinir, görev modele geçer.
-  Kapatmak için `set SKYDIVE_MAKRO=0`; unutturmak için `makrolar.json`'dan satırı sil.
-- Model arka planda hazır bekler; görevle birlikte **o anki ekran görüntüsü** gider (konuşma biter bitmez, çeviriyle aynı anda alınır), ayrıca istemek için tur harcanmaz.
-- **Refleks aracı** (`degisince_tikla`): model "şu bölgede bir şey belirince tıkla" diye önceden planlar; ekranı yerel döngü ~20 ms'de bir izler ve değişince model beklenmeden tıklar.
-- Her görevden sonra günlükte `⏱ sessizlik · STT · ilk yanıt · ilk eylem · söz sonu→eylem` satırı çıkar; hepsi `kayitlar/olcum-canli.jsonl`'e de yazılır.
-- Ölçüm araçları: `olcum.py` (ekran, refleks, model, ekran_eylem, stt, sonlanma, uctan). Kendi sesinle doğruluk testi: `kayit_al.py`, sonra `olcum.py stt kayitlar/test-ses dml cpu`.
+## Intervention = stop
+While a task runs, **moving the mouse, clicking or pressing a key** stops DeepDive at once and gives you control.
+Its own clicks/keys do not count (Windows marks them as injected). Keys and buttons it was holding (Ctrl, Shift, left
+button…) are released so nothing stays stuck.
 
-## Kısayollar
-| Tuş | İş |
+## Speed
+- **Pixel-free tools**: `open_app` (by Start-menu name, in your language too), `open_url` (address or Google search),
+  `list_elements` / `click_element` (Windows UI Automation: click buttons/menus/tabs by name). Opening Notepad takes
+  2–3 turns instead of 7.
+- **Context**: after a task the session stays open for 90 s; a command like “now save it” knows the previous one
+  (`SKYDIVE_CONTEXT_S`). Two warm Claude Code processes wait in the background (`SKYDIVE_POOL`).
+- **Macros**: a task finished only with coordinate-free steps (open_app, open_url, click_element, type_text, press_key)
+  is saved to `macros.json`; the same command later replays locally in ~1–2 s without waiting for the AI. If an element
+  is missing the macro is deleted and the model takes over. Turn off with `set SKYDIVE_MACRO=0`.
+- The **current screenshot** goes with the task (grabbed as soon as speech ends, alongside transcription), so no turn is
+  spent asking for it.
+- **Reflex tool** (`click_on_change`): the model plans “click when something appears here”; a local loop watches the
+  region every ~20 ms and clicks without waiting for the model.
+- After each task the log shows `⏱ silence · STT · first response · first action · speech end→action`; all of it also
+  goes to `logs/live-metrics.jsonl`.
+- Benchmarks: `benchmark.py` (screen, reflex, model, screen_action, stt, endpoint, e2e, speculative). Accuracy with your
+  own voice: `record_voice.py`, then `benchmark.py stt logs/test-audio dml cpu`.
+
+## Shortcuts
+| Key | Action |
 |---|---|
-| Ctrl+Space | Pencereyi aç/kapa |
-| Esc Esc (hızlı) | Çalışan görevi durdur |
-| Fareyi oynat / tıkla / tuşa bas | Çalışan görevi durdur (müdahale) |
-| Esc (geri sayımda) | Riskli adımı iptal et |
-| Fareyi sol üst köşeye at | Acil durdurma |
+| Ctrl+Space | Show/hide the box |
+| Ctrl+Shift+Space | Speak a command |
+| Esc Esc (quickly) | Stop the running task |
+| Esc | Hide the answer card and marks |
+| Move the mouse / click / press a key | Stop the running task (intervention) |
+| Esc (during the countdown) | Cancel the risky step |
+| Throw the mouse to the top-left corner | Emergency stop |
 
-## Güvenlik
-- Gönderme, silme, ödeme, form gönderme, ayar değiştirme öncesi 5 sn geri sayım çıkar; iptal edilmezse yapılır (sesli görevde açık “evet” gerekir).
-- **Yerel koruma**: model onay istemeyi unutsa bile, tıklanacak öğenin adı “Gönder / Sil / Öde / Satın al / Yayınla…” ise
-  (UI Automation ile okunur) son 30 sn'de onay alınmadıysa tıklama yapılmaz.
-- Metin panodan değil, Unicode tuş olaylarıyla yazılır: Win+V geçmişine bir şey düşmez.
-- Parola/kart/kimlik yazmaz, alım-satım ve para transferi yapmaz (sistem talimatında).
-- Her adım `kayitlar/` içinde `.jsonl` olarak saklanır (ekran görüntüsü kaydedilmez).
-- Varsayılan olarak ana ekranı (0,0 noktasını içeren monitör) görür; `ekran_sec` ile başka monitöre geçebilir.
-- Ağ: DeepDive dışarıdan bağlantı kabul etmez; parçaları yalnız `127.0.0.1` üzerinden konuşur. Dışarı giden tek trafik Claude Code'un Anthropic'e istekleridir.
-- Global klavye kancası ve sürekli mikrofon kullandığı için bazı antivirüsler uyarı verebilir.
+## Safety
+- Before sending, deleting, paying, submitting a form or changing a setting a 5 s countdown appears; unless cancelled the
+  step runs (a voice task needs an explicit “yes”).
+- **Local guard**: even if the model forgets to ask, a click on an element named “Send / Delete / Pay / Buy / Publish…”
+  (read via UI Automation, in English and every bundled language) is blocked unless approved in the last 30 s.
+- Text is typed with Unicode key events, not the clipboard: nothing lands in the Win+V history.
+- It does not type passwords/cards/IDs and does not trade or transfer money (system prompt).
+- Every step is stored as `.jsonl` in `logs/` (screenshots are not saved).
+- By default it sees the main screen (the monitor containing 0,0); `select_screen` switches monitors.
+- Network: DeepDive accepts no outside connections; its parts talk only over `127.0.0.1`. The only outgoing traffic is
+  Claude Code's requests to Anthropic (and one-time model downloads).
+- Because of the global keyboard hook and always-on microphone some antivirus tools may warn.
 
-## Dosyalar
-- `arayuz.py` – pencere, Ctrl+Space, çift Esc
-- `kurulum.py` – ilk açılış: bağlantı seçimi ve ses tanıtma
-- `ayarlar.py` – `ayarlar.json` okuma/yazma, API anahtarını şifreleme (Windows DPAPI)
-- `claude_kopru.py` – görevi `claude -p` ile çalıştırır, adımları günlüğe yazar
-- `masaustu_mcp.py` – modele ekran/fare/klavye araçlarını veren MCP sunucusu
-- `geri_sayim.py` – riskli adım geri sayımı
-- `ses.py` – sürekli dinleme, sessizlik algılama, ara transkript (Vosk), Whisper (işlemci)
-- `whisper_onnx.py` – Whisper'ı ekran kartında (DirectML) çalıştırır
-- `kisa_kodlayici.py` – Whisper kodlayıcısının kısa pencereli kopyasını üretir
-- `mudahale.py` – kullanıcı müdahalesini algılar, takılı tuşları bırakır
-- `refleks.py` – ekran değişince yerelde anında tıklama
-- `uia.py` – uygulama/adres açma, pencere öğelerini adıyla bulma, riskli düğme denetimi
-- `makro.py` – başarılı görevleri kaydedip yapay zekâsız oynatma
-- `olcum.py`, `kayit_al.py` – gecikme ve doğruluk ölçümleri
-- `katman.py` – tepe hapı ve DeepDive imleci
-- `ajan.py` – ekran görüntüsü + fare/klavye uygulayıcı (ayrıca API ile tek başına da çalışır)
+## Files
+- `app.py` – command box, Ctrl+Space, double Esc, language menu
+- `setup_wizard.py` – first run: language, connection, voice calibration
+- `settings.py` – `settings.json` read/write, API key encryption (Windows DPAPI), migration from older versions
+- `i18n.py`, `locales/` – languages, interface text and voice vocabulary
+- `claude_bridge.py` – runs tasks with `claude -p`, writes steps to the log
+- `desktop_mcp.py` – MCP server giving the model screen/mouse/keyboard tools
+- `countdown.py` – risky-step countdown
+- `voice.py` – continuous listening, silence detection, live transcript (Vosk), Whisper (CPU)
+- `whisper_onnx.py` – Whisper on the GPU (DirectML)
+- `short_encoder.py` – builds the short-window copy of the Whisper encoder
+- `intervention.py` – detects user intervention, releases stuck keys
+- `reflex.py` – instant local click when the screen changes
+- `uia.py` – opening apps/addresses, finding window elements by name, risky button check
+- `macro.py` – saving successful tasks and replaying them without AI
+- `overlay.py` – top pill, DeepDive cursor, marks and the answer card
+- `agent.py` – screenshot + mouse/keyboard executor (also runs alone with the API)
+- `icons.py`, `logo.py`, `blender_logo.py` – icons, logo and cursor
+- `benchmark.py`, `record_voice.py` – latency and accuracy measurements
+- `tools/make_locale.py` – generates interface translations
 
-## Lisans
-[MIT](LICENSE). Bağımlılıklar ve indirilen modeller kendi lisanslarıyla gelir (Whisper: MIT, Vosk: Apache-2.0).
+## License
+[MIT](LICENSE). Dependencies and downloaded models come with their own licenses (Whisper: MIT, Vosk: Apache-2.0).

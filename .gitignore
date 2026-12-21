@@ -1,12 +1,20 @@
 .venv/
 __pycache__/
+graphify-out/
+models/
+logs/
+tools-cache/
+*.log
+*.flag
+final-text.txt
+.mcp-desktop.json
+macros.json
+settings.json
+# names used by older (Turkish) versions
 modeller/
 araclar/
 kayitlar/
-*.log
-*.flag
 .mcp-masaustu.json
 makrolar.json
 kesin-metin.txt
 ayarlar.json
-graphify-out/

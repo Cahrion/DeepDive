@@ -1,7 +1,7 @@
-"""large-v3-turbo'yu ekran kartında (ONNX Runtime + DirectML, AMD dahil her DX12 kartı) çalıştırır.
+"""Runs large-v3-turbo on the GPU (ONNX Runtime + DirectML: any DX12 card, AMD included).
 
-CUDA gerekmez. Kodlayıcı (asıl yük, 30 sn pencere) ekran kartında; kod çözücü (4 katman) de orada, açgözlü (greedy).
-Model: modeller/onnx-turbo (onnx-community/whisper-large-v3-turbo, fp16)."""
+No CUDA needed. The encoder (the real load, 30 s window) runs on the GPU; the decoder (4 layers) too, greedy.
+Model: models/onnx-turbo (onnx-community/whisper-large-v3-turbo, fp16)."""
 from __future__ import annotations
 
 import json
@@ -12,38 +12,37 @@ from pathlib import Path
 
 import numpy as np
 
-KOK = Path(__file__).parent
-DIZIN = KOK / "modeller" / "onnx-turbo"
-SAGLAYICI = os.environ.get("SKYDIVE_DML_SAGLAYICI", "DmlExecutionProvider")
-# Kısa pencere: kodlayıcı 30 sn yerine KISA_KARE/100 sn işler (kisa_kodlayici.py üretir). 1000 kare: 1,7 sn -> 0,33 sn.
-KISA_KARE = int(os.environ.get("SKYDIVE_KISA_KARE", "1000"))
-ISTEM = ("DeepDive, ekrandaki Chrome sekmelerini kapat. DeepDive, Not Defteri'ni aç ve masaüstüne kaydet. "
-         "DeepDive, masaüstündeki resimler klasörünü aç. Hesap Makinesi'ni, Dosya Gezgini'ni ve Ayarlar'ı aç. "
-         "YouTube'da müzik aç, WhatsApp'ta mesaj yaz, Excel tablosunu indir.")
+import voice
+
+ROOT = Path(__file__).parent
+DIR = ROOT / "models" / "onnx-turbo"
+PROVIDER = os.environ.get("SKYDIVE_DML_PROVIDER", "DmlExecutionProvider")
+# Short window: the encoder processes SHORT_FRAMES/100 s instead of 30 s (built by short_encoder.py). 1000 frames: 1.7 s -> 0.33 s.
+SHORT_FRAMES = int(os.environ.get("SKYDIVE_SHORT_FRAMES", "1000"))
 
 
-def _tekrar(dizi: list[int], en_az: int = 3) -> int:
-    """Dizinin sonu kendini tekrarlıyorsa (…ABCABC) tekrar periyodunu döndürür, yoksa 0."""
-    n = len(dizi)
-    for d in range(en_az, n // 2 + 1):
-        if dizi[-d:] == dizi[-2 * d:-d]:
+def _repeat(seq: list[int], min_len: int = 3) -> int:
+    """If the end of the sequence repeats itself (…ABCABC) returns the period, else 0."""
+    n = len(seq)
+    for d in range(min_len, n // 2 + 1):
+        if seq[-d:] == seq[-2 * d:-d]:
             return d
     return 0
 
 
-class OnnxCevirici:
-    def __init__(self, dizin: Path = DIZIN, kod_cozucu_saglayici: str | None = None):
-        self.dizin = dizin
-        self.kc_saglayici = kod_cozucu_saglayici or SAGLAYICI
-        self._kilit = threading.Lock()
-        self._calisma = threading.Lock()
-        self.hazir = threading.Event()
-        self.hata = None
+class OnnxTranscriber:
+    def __init__(self, dir: Path = DIR, decoder_provider: str | None = None):
+        self.dir = dir
+        self.dec_provider = decoder_provider or PROVIDER
+        self._lock = threading.Lock()
+        self._running = threading.Lock()
+        self.ready = threading.Event()
+        self.error = None
         self.enc = None
-        self.son_sure = 0.0
+        self.last_duration = 0.0
 
-    def yukle(self):
-        with self._kilit:
+    def load(self):
+        with self._lock:
             if self.enc is not None:
                 return
             try:
@@ -52,147 +51,147 @@ class OnnxCevirici:
                 from tokenizers import Tokenizer
                 so = ort.SessionOptions()
                 so.log_severity_level = 3
-                sag = [SAGLAYICI, "CPUExecutionProvider"]
-                if SAGLAYICI == "DmlExecutionProvider":
+                providers = [PROVIDER, "CPUExecutionProvider"]
+                if PROVIDER == "DmlExecutionProvider":
                     so.enable_mem_pattern = False
                     so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-                self._so, self._sag = so, sag
-                kisa = self.dizin / f"encoder_model_fp16_{KISA_KARE}.onnx"
-                if KISA_KARE and KISA_KARE < 3000 and not kisa.exists():
+                self._so, self._providers = so, providers
+                short = self.dir / f"encoder_model_fp16_{SHORT_FRAMES}.onnx"
+                if SHORT_FRAMES and SHORT_FRAMES < 3000 and not short.exists():
                     try:
-                        import kisa_kodlayici
-                        kisa_kodlayici.uret(KISA_KARE)
+                        import short_encoder
+                        short_encoder.build(SHORT_FRAMES)
                     except Exception:
                         pass
-                if KISA_KARE and KISA_KARE < 3000 and kisa.exists():
-                    self.enc_kisa = ort.InferenceSession(str(kisa), so, providers=sag)
-                    self.enc_tam = None  # uzun konuşmada gerektiğinde yüklenir (ekran kartı belleği 4 GB)
-                    self.enc = self.enc_kisa
+                if SHORT_FRAMES and SHORT_FRAMES < 3000 and short.exists():
+                    self.enc_short = ort.InferenceSession(str(short), so, providers=providers)
+                    self.enc_full = None  # loaded on demand for long utterances (GPU memory is 4 GB)
+                    self.enc = self.enc_short
                 else:
-                    self.enc_kisa = None
-                    self.enc = self.enc_tam = ort.InferenceSession(str(self.dizin / "encoder_model_fp16.onnx"), so, providers=sag)
-                kcs = [self.kc_saglayici, "CPUExecutionProvider"]
-                self.dec = ort.InferenceSession(str(self.dizin / "decoder_model_fp16.onnx"), so, providers=kcs)
-                self.decp = ort.InferenceSession(str(self.dizin / "decoder_with_past_model_fp16.onnx"), so, providers=kcs)
+                    self.enc_short = None
+                    self.enc = self.enc_full = ort.InferenceSession(str(self.dir / "encoder_model_fp16.onnx"), so, providers=providers)
+                dec_providers = [self.dec_provider, "CPUExecutionProvider"]
+                self.dec = ort.InferenceSession(str(self.dir / "decoder_model_fp16.onnx"), so, providers=dec_providers)
+                self.decp = ort.InferenceSession(str(self.dir / "decoder_with_past_model_fp16.onnx"), so, providers=dec_providers)
                 self.fe = FeatureExtractor(feature_size=128)
-                self.tok = Tokenizer.from_file(str(self.dizin / "tokenizer.json"))
-                gc = json.loads((self.dizin / "generation_config.json").read_text(encoding="utf-8"))
+                self.tok = Tokenizer.from_file(str(self.dir / "tokenizer.json"))
+                gc = json.loads((self.dir / "generation_config.json").read_text(encoding="utf-8"))
                 t = self.tok.token_to_id
-                self.bas = [gc.get("decoder_start_token_id", t("<|startoftranscript|>")), t("<|tr|>"),
+                self.prefix = [gc.get("decoder_start_token_id", t("<|startoftranscript|>")), t(f"<|{voice.lang()}|>") or t("<|en|>"),
                             t("<|transcribe|>"), t("<|notimestamps|>")]
-                self.onceki = t("<|startofprev|>")
+                self.prev = t("<|startofprev|>")
                 self.eot = t("<|endoftext|>")
-                self.bastir = set(gc.get("suppress_tokens", [])) | {t("<|startoftranscript|>"), t("<|startofprev|>"),
+                self.suppress = set(gc.get("suppress_tokens", [])) | {t("<|startoftranscript|>"), t("<|startofprev|>"),
                                                                      t("<|nocaptions|>") or -1}
-                self.ilk_bastir = set(gc.get("begin_suppress_tokens", []))
-                self.zaman_bas = t("<|0.00|>") or 50365
-                self.tip = {i.name: i.type for i in self.enc.get_inputs()}
+                self.begin_suppress = set(gc.get("begin_suppress_tokens", []))
+                self.ts_begin = t("<|0.00|>") or 50365
+                self.in_types = {i.name: i.type for i in self.enc.get_inputs()}
                 self.dec_in = {i.name: i.type for i in self.dec.get_inputs()}
                 self.decp_in = {i.name: i.type for i in self.decp.get_inputs()}
                 self.dec_out = [o.name for o in self.dec.get_outputs()]
                 self.decp_out = [o.name for o in self.decp.get_outputs()]
             except Exception as e:
-                self.hata = f"{type(e).__name__}: {e}"
+                self.error = f"{type(e).__name__}: {e}"
                 self.enc = None
             finally:
-                self.hazir.set()
+                self.ready.set()
 
-    def arka_planda_yukle(self):
-        threading.Thread(target=self.yukle, daemon=True).start()
+    def load_in_background(self):
+        threading.Thread(target=self.load, daemon=True).start()
 
     @staticmethod
-    def _dt(tip: str):
-        return np.float16 if "float16" in tip else (np.int64 if "int64" in tip else np.float32)
+    def _dt(in_types: str):
+        return np.float16 if "float16" in in_types else (np.int64 if "int64" in in_types else np.float32)
 
-    def ozellik(self, ses: np.ndarray, kare: int = 3000) -> np.ndarray:
-        ses = ses[: 16000 * 30]
-        ses = np.concatenate([ses, np.zeros(16000 * 30 - len(ses), np.float32)])
-        f = self.fe(ses, padding=0)[:, :3000]
+    def features(self, audio: np.ndarray, frames: int = 3000) -> np.ndarray:
+        audio = audio[: 16000 * 30]
+        audio = np.concatenate([audio, np.zeros(16000 * 30 - len(audio), np.float32)])
+        f = self.fe(audio, padding=0)[:, :3000]
         if f.shape[1] < 3000:
             f = np.pad(f, ((0, 0), (0, 3000 - f.shape[1])))
-        return np.ascontiguousarray(f[None, :, :kare])
+        return np.ascontiguousarray(f[None, :, :frames])
 
-    def _kodlayici(self, n_ornek: int):
-        """Ses kısa pencereye sığıyorsa (0,5 sn payla) kısa kodlayıcı, yoksa tam (30 sn) kodlayıcı."""
-        if self.enc_kisa is not None and n_ornek / 16000 + 0.5 <= KISA_KARE / 100:
-            return self.enc_kisa, KISA_KARE
-        if self.enc_tam is None:
+    def _encoder(self, n_samples: int):
+        """Short encoder if the audio fits the short window (with 0.5 s margin), else the full (30 s) encoder."""
+        if self.enc_short is not None and n_samples / 16000 + 0.5 <= SHORT_FRAMES / 100:
+            return self.enc_short, SHORT_FRAMES
+        if self.enc_full is None:
             import onnxruntime as ort
-            self.enc_tam = ort.InferenceSession(str(self.dizin / "encoder_model_fp16.onnx"), self._so, providers=self._sag)
-        return self.enc_tam, 3000
+            self.enc_full = ort.InferenceSession(str(self.dir / "encoder_model_fp16.onnx"), self._so, providers=self._providers)
+        return self.enc_full, 3000
 
-    def cevir(self, ses: np.ndarray, onceki: str = "", istem: str | None = ISTEM) -> str:
-        """DirectML + IO bağlama eşzamanlı çalıştırmada çöker: çağrılar sıraya girer."""
-        if len(ses) < 16000 * 0.3:
+    def transcribe(self, audio: np.ndarray, prev: str = "", prompt: str | None = None) -> str:
+        """DirectML + IO binding crashes when run concurrently: calls are serialized."""
+        if len(audio) < 16000 * 0.3:
             return ""
-        self.yukle()
-        with self._calisma:
-            return self._cevir(ses, onceki, istem)
+        self.load()
+        with self._running:
+            return self._transcribe(audio, prev, prompt)
 
-    def _cevir(self, ses: np.ndarray, onceki: str, istem: str | None) -> str:
+    def _transcribe(self, audio: np.ndarray, prev: str, prompt: str | None) -> str:
         if self.enc is None:
-            raise RuntimeError(f"ONNX modeli yüklenemedi: {self.hata}")
+            raise RuntimeError(f"Could not load the ONNX model: {self.error}")
         t0 = time.perf_counter()
-        ses = ses / max(1e-4, float(np.abs(ses).max())) * 0.9
-        enc, kare = self._kodlayici(len(ses))
-        self.son_kare = kare
-        f = self.ozellik(ses.astype(np.float32), kare)
-        ad = next(iter(self.tip))
-        cihaz = "dml" if enc.get_providers()[0] == "DmlExecutionProvider" else "cpu"
-        # IO bağlama: kodlayıcı çıktısı ve KV önbelleği ekran kartında kalır, her adımda işlemciye taşınmaz
+        audio = audio / max(1e-4, float(np.abs(audio).max())) * 0.9
+        enc, frames = self._encoder(len(audio))
+        self.last_frames = frames
+        f = self.features(audio.astype(np.float32), frames)
+        name = next(iter(self.in_types))
+        device = "dml" if enc.get_providers()[0] == "DmlExecutionProvider" else "cpu"
+        # IO binding: encoder output and KV cache stay on the GPU, not copied to the CPU every step
         be = enc.io_binding()
-        be.bind_cpu_input(ad, f.astype(self._dt(self.tip[ad])))
-        be.bind_output(enc.get_outputs()[0].name, cihaz)
+        be.bind_cpu_input(name, f.astype(self._dt(self.in_types[name])))
+        be.bind_output(enc.get_outputs()[0].name, device)
         enc.run_with_iobinding(be)
-        gizli = be.get_outputs()[0]
-        self.kodlayici_sure = time.perf_counter() - t0
+        hidden = be.get_outputs()[0]
+        self.encoder_duration = time.perf_counter() - t0
 
-        istem_id = []
-        p = onceki or istem
+        prompt_ids = []
+        p = prev or prompt or voice.stt_prompt()
         if p:
-            istem_id = [self.onceki] + self.tok.encode(" " + p.strip(), add_special_tokens=False).ids[-200:]
-        dizi = istem_id + self.bas
+            prompt_ids = [self.prev] + self.tok.encode(" " + p.strip(), add_special_tokens=False).ids[-200:]
+        seq = prompt_ids + self.prefix
         b = self.dec.io_binding()
-        b.bind_cpu_input("input_ids", np.array([dizi], dtype=np.int64))
+        b.bind_cpu_input("input_ids", np.array([seq], dtype=np.int64))
         if "encoder_hidden_states" in self.dec_in:
-            b.bind_ortvalue_input("encoder_hidden_states", gizli)
+            b.bind_ortvalue_input("encoder_hidden_states", hidden)
         for n in self.dec_out:
-            b.bind_output(n, "cpu" if n == "logits" else cihaz)
+            b.bind_output(n, "cpu" if n == "logits" else device)
         self.dec.run_with_iobinding(b)
-        cikti = dict(zip(self.dec_out, b.get_outputs()))
-        gecmis = {n.replace("present", "past_key_values"): v for n, v in cikti.items() if n.startswith("present")}
-        uret: list[int] = []
-        logit = cikti["logits"].numpy()[0, -1].astype(np.float32)
-        en_cok = min(200, int(len(ses) / 16000 * 12) + 12)  # ~12 belirteç/sn: bitiş kaçarsa uzayıp gitmesin
-        for adim in range(en_cok):
-            logit[list(self.bastir)] = -np.inf
-            logit[self.zaman_bas:] = -np.inf
-            if adim == 0:
-                logit[list(self.ilk_bastir)] = -np.inf
-            sonraki = int(np.argmax(logit))
-            if sonraki == self.eot:
+        out = dict(zip(self.dec_out, b.get_outputs()))
+        past = {n.replace("present", "past_key_values"): v for n, v in out.items() if n.startswith("present")}
+        generated: list[int] = []
+        logit = out["logits"].numpy()[0, -1].astype(np.float32)
+        max_tokens = min(200, int(len(audio) / 16000 * 12) + 12)  # ~12 tokens/s: do not run on forever if the end token is missed
+        for step in range(max_tokens):
+            logit[list(self.suppress)] = -np.inf
+            logit[self.ts_begin:] = -np.inf
+            if step == 0:
+                logit[list(self.begin_suppress)] = -np.inf
+            nxt = int(np.argmax(logit))
+            if nxt == self.eot:
                 break
-            uret.append(sonraki)
-            if (d := _tekrar(uret)):  # tekrar döngüsü: son kopyayı at, bitir
-                del uret[-d:]
+            generated.append(nxt)
+            if (d := _repeat(generated)):  # repetition loop: drop the last copy, finish
+                del generated[-d:]
                 break
             b = self.decp.io_binding()
-            b.bind_cpu_input("input_ids", np.array([[sonraki]], dtype=np.int64))
+            b.bind_cpu_input("input_ids", np.array([[nxt]], dtype=np.int64))
             for n in self.decp_in:
                 if n.startswith("past_key_values"):
-                    b.bind_ortvalue_input(n, gecmis[n])
+                    b.bind_ortvalue_input(n, past[n])
                 elif n == "encoder_hidden_states":
-                    b.bind_ortvalue_input(n, gizli)
+                    b.bind_ortvalue_input(n, hidden)
                 elif n == "use_cache_branch":
                     b.bind_cpu_input(n, np.array([True]))
             for n in self.decp_out:
-                b.bind_output(n, "cpu" if n == "logits" else cihaz)
+                b.bind_output(n, "cpu" if n == "logits" else device)
             self.decp.run_with_iobinding(b)
-            cikti = dict(zip(self.decp_out, b.get_outputs()))
-            for n, v in cikti.items():
+            out = dict(zip(self.decp_out, b.get_outputs()))
+            for n, v in out.items():
                 if n.startswith("present") and ".decoder." in n:
-                    gecmis[n.replace("present", "past_key_values")] = v
-            logit = cikti["logits"].numpy()[0, -1].astype(np.float32)
-        metin = self.tok.decode(uret, skip_special_tokens=True).strip()
-        self.son_sure = time.perf_counter() - t0
-        return metin
+                    past[n.replace("present", "past_key_values")] = v
+            logit = out["logits"].numpy()[0, -1].astype(np.float32)
+        text = self.tok.decode(generated, skip_special_tokens=True).strip()
+        self.last_duration = time.perf_counter() - t0
+        return text
