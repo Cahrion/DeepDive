@@ -24,6 +24,8 @@ VURGU2 = "#b48cff"
 KIRMIZI = "#ff6b81"
 YESIL = "#7fd48b"
 SARI = "#e8b86a"
+ISARET = "#e0703f"   # işaret/etiket rengi (logo turuncusu)
+ISARET_SN = 25.0
 
 GWL_EXSTYLE = -20
 WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_EX_TOOLWINDOW, WS_EX_NOACTIVATE = 0x80000, 0x20, 0x80, 0x08000000
@@ -92,6 +94,9 @@ class Katman:
         self.balon_hedef = ""
         self.balon_bitis = 0.0
         self.dalgalar: list[tuple[float, float, float]] = []  # x, y, başlangıç
+        self.isaretler: list[dict] = []   # isaretle aracı: {x, y, kutu, metin, bas, no}
+        self.cevap_metin = ""             # modelin son mesajı: altta ortada kart
+        self.cevap_bas = self.cevap_bitis = 0.0
         self.t0 = time.time()
         self._tik()
 
@@ -129,6 +134,27 @@ class Katman:
         self.hap_mod, self.hap_yazi, self.bilgi_renk = "bilgi", yazi, renk
         self.bilgi_bitis = time.time() + sure
 
+    def isaretle(self, x: float, y: float, metin: str = "Buraya bas", kutu: list | None = None, temizle: bool = False):
+        if temizle:
+            self.isaretler = []
+        self.isaretler.append({"x": x, "y": y, "kutu": kutu, "metin": metin or "Burası", "bas": time.time(),
+                               "no": len(self.isaretler) + 1})
+
+    def cevap(self, metin: str):
+        metin = " ".join(metin.replace("**", "").split())
+        if len(metin) > 600:
+            metin = metin[:599] + "…"
+        self.cevap_metin = metin
+        self.cevap_bas = time.time()
+        self.cevap_bitis = self.cevap_bas + min(45.0, 7.0 + len(metin) * 0.07)
+        for i in self.isaretler:  # işaretler cevap okunurken de dursun
+            i["bas"] = max(i["bas"], time.time() - 5)
+
+    def temizle(self):
+        """Yeni görev ya da Esc: cevap kartı ve işaretler kalkar."""
+        self.cevap_metin = ""
+        self.isaretler = []
+
     def gizle(self):
         self.hap_mod = "gizli"
         self.merkez_mod = None
@@ -160,8 +186,11 @@ class Katman:
         simdi = time.time()
         if self.hap_mod == "bilgi" and simdi > self.bilgi_bitis:
             self.hap_mod = "gizli"
+        if self.cevap_metin and simdi > self.cevap_bitis:
+            self.cevap_metin = ""
+        self.isaretler = [i for i in self.isaretler if simdi - i["bas"] < ISARET_SN]
         bos = (not self.merkez_mod and self.hap_mod == "gizli" and self.hap_saydam < 0.03
-               and not self.imlec_gorunur and not self.dalgalar)
+               and not self.imlec_gorunur and not self.dalgalar and not self.cevap_metin and not self.isaretler)
         if bos:  # boştayken tam ekranı yeniden çizme: sistemi yormasın
             if not self._bos_cizildi:
                 c.delete("all")
@@ -172,8 +201,77 @@ class Katman:
         c.delete("all")
         self._merkez(c, t)
         self._hap(c, t)
+        self._isaretler(c, t, simdi)
         self._imlec(c, t, simdi)
+        self._cevap(c, simdi)
         self.root.after(33, self._tik)  # ~30 kare/sn yeter
+
+    def _isaretler(self, c, t, simdi):
+        coklu = len(self.isaretler) > 1
+        for i in self.isaretler:
+            yas = simdi - i["bas"]
+            a = min(1.0, yas / 0.25) * min(1.0, (ISARET_SN - yas) / 1.0)
+            nabiz = 0.5 + 0.5 * math.sin(t * 5)
+            renk = karistir(ANAHTAR, ISARET, max(0.05, a))
+            x, y = i["x"], i["y"]
+            if i["kutu"]:
+                x0, y0, x1, y1 = i["kutu"]
+                p = 4 + 3 * nabiz
+                yuvarlak(c, x0 - p - 3, y0 - p - 3, x1 + p + 3, y1 + p + 3, 12, fill="",
+                         outline=karistir(ANAHTAR, ISARET, a * 0.35), width=2)
+                yuvarlak(c, x0 - p, y0 - p, x1 + p, y1 + p, 10, fill="", outline=renk, width=3)
+                ex, ey = (x0 + x1) / 2, y0 - p - 8  # etiket üstte
+            else:
+                # hedef halkası: dışa yayılan dalga + sabit halka + nokta
+                d = (t * 0.9) % 1.0
+                r = 18 + d * 26
+                c.create_oval(x - r, y - r, x + r, y + r, outline=karistir(ANAHTAR, ISARET, a * (1 - d)), width=2)
+                r = 16 + 2 * nabiz
+                c.create_oval(x - r, y - r, x + r, y + r, outline=renk, width=3)
+                c.create_oval(x - 4, y - 4, x + 4, y + 4, fill=renk, outline="")
+                ex, ey = x, y - 30
+            # etiket hapı (ekrandan taşmasın; üstte yer yoksa alta)
+            metin = (f"{i['no']}. " if coklu else "") + i["metin"]
+            font = (self.aile, 11, "bold")
+            gen, yuk = len(metin) * 7.8 + 28, 30
+            if ey - yuk < 6:
+                ey = (i["kutu"][3] + 14 if i["kutu"] else y + 30) + yuk
+            bx = min(max(8, ex - gen / 2), self.sw - 8 - gen)
+            yuvarlak(c, bx, ey - yuk, bx + gen, ey, yuk / 2, fill=renk, outline="")
+            uc = min(max(bx + 14, ex), bx + gen - 14)  # küçük ok ucu hedefe baksın
+            if ey <= y:
+                c.create_polygon(uc - 7, ey - 1, uc + 7, ey - 1, uc, ey + 7, fill=renk, outline="")
+            c.create_text(bx + gen / 2, ey - yuk / 2, text=metin, fill=karistir(ANAHTAR, "#ffffff", a), font=font)
+
+    def _cevap(self, c, simdi):
+        """Modelin son mesajı: altta ortada, alt yazı gibi bir kart."""
+        if not self.cevap_metin:
+            return
+        a = min(1.0, (simdi - self.cevap_bas) / 0.3) * min(1.0, (self.cevap_bitis - simdi) / 0.8)
+        a = max(0.05, a)
+        gen = min(680, max(320, self.sw * 0.42))
+        font = (self.aile, 13)
+        tid = c.create_text(0, 0, text=self.cevap_metin, width=gen - 48, font=font, anchor="nw")
+        bx0, by0, bx1, by1 = c.bbox(tid)
+        c.delete(tid)
+        yuk = (by1 - by0) + 66
+        x0 = self.sw / 2 - gen / 2
+        y1 = self.sh - 96 - (1 - min(1.0, (simdi - self.cevap_bas) / 0.3)) * -14
+        y0 = y1 - yuk
+        zemin = karistir(ANAHTAR, HAP_ZEMIN, min(1, a * 1.1))
+        yuvarlak(c, x0 - 1, y0 - 1, x0 + gen + 1, y1 + 1, 19, fill="", outline=karistir(ANAHTAR, HAP_KENAR, a), width=1)
+        yuvarlak(c, x0, y0, x0 + gen, y1, 18, fill=zemin, outline="")
+        if not hasattr(self, "_cevap_logo"):
+            self._cevap_logo = logo.logo_resmi(20)
+        c.create_image(x0 + 34, y0 + 24, image=self._cevap_logo)
+        c.create_text(x0 + 50, y0 + 24, text="DeepDive", anchor="w", fill=karistir(ANAHTAR, ISARET, a),
+                      font=(self.aile, 10, "bold"))
+        # kalan süre çizgisi
+        oran = max(0.0, (self.cevap_bitis - simdi) / max(1e-3, self.cevap_bitis - self.cevap_bas))
+        c.create_line(x0 + 24, y1 - 8, x0 + 24 + (gen - 48) * oran, y1 - 8, fill=karistir(ANAHTAR, HAP_KENAR, a), width=2,
+                      capstyle="round")
+        c.create_text(x0 + 24, y0 + 44, text=self.cevap_metin, width=gen - 48, anchor="nw",
+                      fill=karistir(ANAHTAR, YAZI, a), font=font)
 
     def _merkez(self, c, t):
         """Sesli mod: tepede ortada logo kendi küçük yuvarlak karesinde; altında ayrı kapsülde yalnız durum."""

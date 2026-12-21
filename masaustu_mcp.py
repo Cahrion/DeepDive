@@ -361,5 +361,24 @@ def kullaniciya_sor(soru: str) -> str:
     return f"Kullanıcının cevabı: {cevap}" if cevap else "Kullanıcı cevap vermedi; görevi yapmadan bitir ve ne sorduğunu söyle."
 
 
+@sunucu.tool(description="Ekranda bir yeri TIKLAMADAN işaretler (parlayan halka/çerçeve + kısa yazı), kullanıcıya göstermek için: "
+             "'nereye basayım', 'göster', 'hangisi' gibi isteklerde kullan. (x, y) son ekran_goruntusu uzayında hedefin ortası; "
+             "bir alanı çevrelemek için gen/yuk (piksel) ver. metin kısa olsun (ör. 'Buraya bas', '1. Dosya'). "
+             "Yeni işaret öncekileri silmez; temizle=true önce eski işaretleri kaldırır. İşaretler ~25 sn ya da yeni görev gelene kadar kalır.")
+def isaretle(x: int, y: int, metin: str = "Buraya bas", gen: int = 0, yuk: int = 0, temizle: bool = False) -> str:
+    if (engel := _kapi_gec()[0]):
+        return engel
+    gx, gy = ajan.gercek((x, y))
+    if gen and yuk:
+        x0, y0 = ajan.gercek((x - gen / 2, y - yuk / 2))
+        x1, y1 = ajan.gercek((x + gen / 2, y + yuk / 2))
+        kutu = [x0, y0, x1, y1]
+    else:
+        kutu = None
+    _kaydet(isaret=metin, x=x, y=y)
+    katmana(tip="isaret", x=gx, y=gy, kutu=kutu, metin=metin[:60], temizle=temizle)
+    return f"İşaretlendi ({x},{y}): {metin}. Kullanıcı görüyor; tıklama yapılmadı."
+
+
 if __name__ == "__main__":
     sunucu.run("stdio")

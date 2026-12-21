@@ -527,6 +527,8 @@ class Uygulama:
             k.yapiyor(f"Tuş  {metin}")
         elif tip == "onay":
             k.bilgi(f"Onay: {metin}", 6, K_SARI)
+        elif tip == "isaret" and x is not None:
+            k.isaretle(x, y, metin or "Buraya bas", o.get("kutu"), bool(o.get("temizle")))
         elif tip == "soru":
             self.soru_port = o.get("port")
             self.bekci.bitir()  # cevap yazarken/söylerken müdahale sayılmasın
@@ -585,6 +587,8 @@ class Uygulama:
         t = time.time()
         if t - self._son_esc < 0.45:
             self.q.put(("durdur", None))
+        else:
+            self.q.put(("esc", None))  # boştayken: cevap kartını ve işaretleri kaldır
         self._son_esc = t
 
     def _isle(self):
@@ -608,6 +612,11 @@ class Uygulama:
                         if not self.katman.merkez_mod and (self._zorla or self.sohbet or UYAN.match(veri)):
                             self.katman.dinliyor()
                         self.katman.ara_yazi(veri)
+                elif tur == "cevap":
+                    self.katman.cevap(veri)
+                elif tur == "esc":
+                    if not self.calisiyor:
+                        self.katman.temizle()
                 elif tur == "ilk":
                     self.olc.setdefault("ilk_yanit", time.perf_counter())
                     self.katman.dusunuyor(veri[:90] or "Yanıtlıyor")
@@ -712,7 +721,8 @@ class Uygulama:
                 self.olc["gonder"] = time.perf_counter()
                 self.olc["gonder_duvar"] = time.time()
                 o.calistir(gorev, lambda m: self.q.put(("log", m)), lambda p: setattr(self, "surec", p),
-                           ekran_jpeg_b64=b64, on_ilk=lambda m: self.q.put(("ilk", m)), makro_anahtar=temiz)
+                           ekran_jpeg_b64=b64, on_ilk=lambda m: self.q.put(("ilk", m)), makro_anahtar=temiz,
+                           on_cevap=lambda m: self.q.put(("cevap", m)))
                 self.olc["model"] = dict(o.olcum)
             except Exception as e:
                 self.q.put(("log", f"⚠ {e}"))
@@ -730,6 +740,7 @@ class Uygulama:
             SESLI.unlink(missing_ok=True)
         self._durum("Çalışıyor", VURGU)
         self.gizle()
+        self.katman.temizle()
         self.katman.dusunuyor("Ekrana bakıyor")
         self.bekci.baslat()
         if self.dinleyici:
