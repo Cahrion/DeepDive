@@ -189,6 +189,7 @@ class App:
 
         # pill at the top + DeepDive cursor
         self.overlay = Overlay(r, self.F_INPUT[0])
+        self._taskbar_button()
 
         self._draw(H_SMALL)
         keyboard.add_hotkey(HOTKEY, lambda: self.q.put(("toggle", None)), suppress=True)
@@ -222,6 +223,32 @@ class App:
         if os.environ.get("DEEPDIVE_PREVIEW") != "1":
             r.after(200, lambda: ctypes.windll.user32.SetWindowDisplayAffinity(
                 ctypes.windll.user32.GetParent(r.winfo_id()) or r.winfo_id(), 0x11))  # keep out of screenshots
+
+    # ---------- taskbar ----------
+    def _taskbar_button(self):
+        """The command box is borderless, so Windows gives it no taskbar button. A minimized, invisible host window
+        carries DeepDive's name and icon there: clicking it opens the box, closing it quits DeepDive."""
+        try:  # own taskbar identity, so the icon is DeepDive's and not Python's
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DeepDive.DesktopAgent")
+        except Exception:
+            pass
+        h = self.taskbar = tk.Toplevel(self.root)
+        h.title("DeepDive")
+        ico = bridge.ROOT / "deepdive.ico"
+        if ico.exists():
+            h.iconbitmap(str(ico))
+            self.root.iconbitmap(str(ico))
+        h.geometry("1x1-32000-32000")
+        h.attributes("-alpha", 0.0)
+        h.protocol("WM_DELETE_WINDOW", self.close)
+        h.iconify()
+
+        def restored(_e=None):
+            if h.state() == "normal":  # taskbar button clicked
+                h.after(10, h.iconify)
+                if not self.running:
+                    self.hide() if self._shown else self.show()
+        h.bind("<Map>", restored)
 
     # ---------- language ----------
     def _start_live(self):
