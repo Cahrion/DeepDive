@@ -208,13 +208,39 @@ def png(yol: str, boyut: int = 256, zemin: tuple | None = None):
     return im
 
 
+def _kirp_kare(im, pay: float = 0.04):
+    """Saydam kenarları atar, kare tuvale ortalar."""
+    from PIL import Image
+    kutu = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+    im = im.crop(kutu)
+    kenar = int(max(im.size) * (1 + 2 * pay))
+    kare = Image.new("RGBA", (kenar, kenar), (0, 0, 0, 0))
+    kare.paste(im, ((kenar - im.width) // 2, (kenar - im.height) // 2))
+    return kare
+
+
+def blenderdan(klasor: str):
+    """blender_logo.py çıktılarından (logo-3b.png, simge-3b.png) uygulama görsellerini üretir."""
+    from PIL import Image
+    k = _P(__file__).parent
+    logo = _kirp_kare(Image.open(_P(klasor) / "logo-3b.png").convert("RGBA"))
+    logo.resize((768, 768), Image.LANCZOS).save(LOGO_PNG)
+    simge = _kirp_kare(Image.open(_P(klasor) / "simge-3b.png").convert("RGBA"), pay=0.0)
+    simge.resize((256, 256), Image.LANCZOS).save(str(k / "deepdive.png"))
+    simge.save(str(k / "deepdive.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    return logo
+
+
 if __name__ == "__main__":
     import sys
     from PIL import Image, ImageDraw
     k = _P(__file__).parent
-    im = logo_hazirla(sys.argv[1] if len(sys.argv) > 1 else str(k / "logo-kaynak.jpg"))
-    im.resize((256, 256), Image.LANCZOS).save(str(k / "deepdive.png"))
-    im.save(str(k / "deepdive.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    if len(sys.argv) > 2 and sys.argv[1] == "--blender":
+        im = blenderdan(sys.argv[2])
+    else:
+        im = logo_hazirla(sys.argv[1] if len(sys.argv) > 1 else str(k / "logo-kaynak.jpg"))
+        im.resize((256, 256), Image.LANCZOS).save(str(k / "deepdive.png"))
+        im.save(str(k / "deepdive.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     im2 = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
     sol, sag, _ = v_imlec(512, 900, 1000)
     ImageDraw.Draw(im2).polygon(sol, fill=V_ACIK); ImageDraw.Draw(im2).polygon(sag, fill=V_KOYU)

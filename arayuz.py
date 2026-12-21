@@ -19,6 +19,7 @@ import claude_kopru as kopru
 import makro
 import mudahale
 import logo
+import simgeler
 import uia
 from katman import Katman, ctypes, KIRMIZI as K_KIRMIZI, YESIL as K_YESIL, SARI as K_SARI
 
@@ -51,19 +52,19 @@ ONDEN = os.environ.get("SKYDIVE_ONDEN", "0") == "1"        # önden gönderim (k
 
 # ---- palet ----
 SAYDAM = "#010203"
-ZEMIN = "#15171c"
-KENAR = "#2b2f38"
-ALAN = "#1e2128"
-ALAN_ODAK = "#232731"
-YAZI = "#e6e8ee"
-SOLUK = "#7d8492"
+ZEMIN = "#131316"
+KENAR = "#2a2a30"
+ALAN = "#1b1b1f"
+ALAN_ODAK = "#202025"
+YAZI = "#ededf0"
+SOLUK = "#8a8a94"
 VURGU = "#7c9cff"
 YESIL = "#7fd48b"
 SARI = "#e8b86a"
 KIRMIZI = "#ff7a8a"
 MAVI = "#86b4ff"
 
-GEN, YUK_KUCUK, YUK_BUYUK, R = 440, 52, 360, 24
+GEN, YUK_KUCUK, YUK_BUYUK, R = 480, 56, 380, 27
 VURGU = logo.TURUNCU
 
 
@@ -121,10 +122,10 @@ class Uygulama:
 
         # küçük kutu: [logo] [giriş] [● 🎙 ≡ ✕]
         self.giris_cerceve = tk.Frame(self.c, bg=ALAN)
-        self.logo_c = tk.Canvas(self.giris_cerceve, width=34, height=38, bg=ALAN, highlightthickness=0, bd=0, cursor="fleur")
+        self.logo_c = tk.Canvas(self.giris_cerceve, width=36, height=40, bg=ALAN, highlightthickness=0, bd=0, cursor="fleur")
         self.logo_c.pack(side="left", padx=(2, 6))
-        self._logo_res = logo.logo_resmi(38)
-        self.logo_c.create_image(17, 19, image=self._logo_res)
+        self._logo_res = logo.logo_resmi(34)
+        self.logo_c.create_image(18, 20, image=self._logo_res)
         for w in (self.logo_c,):
             w.bind("<ButtonPress-1>", self._surukle_basla)
             w.bind("<B1-Motion>", self._surukle)
@@ -132,18 +133,18 @@ class Uygulama:
                               insertbackground=VURGU, insertwidth=2, highlightthickness=0, bd=0)
         self.giris.pack(side="left", fill="x", expand=True, ipady=4)
 
-        def dugme(metin, ipucu_renk, komut, boy=13):
-            d = tk.Label(self.giris_cerceve, text=metin, bg=ALAN, fg=SOLUK, font=(self.F_GIRIS[0], boy), cursor="hand2")
-            d.pack(side="right", padx=(4, 4))
+        def dugme(ad, ipucu_renk, komut, boy=18):
+            d = simgeler.IkonDugme(self.giris_cerceve, ad, boy, SOLUK, bg=ALAN, cursor="hand2")
+            d.pack(side="right", padx=(5, 5))
             d.bind("<Button-1>", lambda e: komut())
             d.bind("<Enter>", lambda e: d.config(fg=ipucu_renk))
             d.bind("<Leave>", lambda e: (d.config(fg=SOLUK), self._mik_renk()))
             return d
-        self.kapat_d = dugme("✕", KIRMIZI, self.kapat, 11)
-        self.gunluk_d = dugme("≡", YAZI, self._gunluk_ac_kapa, 14)
-        self.mik = dugme("🎙", VURGU, lambda: self.q.put(("mik", None)))  # sohbetteyken tıklamak sohbetten çıkarır
+        self.kapat_d = dugme("kapat", KIRMIZI, self.kapat, 16)
+        self.gunluk_d = dugme("liste", YAZI, self._gunluk_ac_kapa)
+        self.mik = dugme("mik", VURGU, lambda: self.q.put(("mik", None)))  # sohbetteyken tıklamak sohbetten çıkarır
         self.mik.bind("<Button-3>", lambda e: self.q.put(("oto_ac_kapa", None)))  # sağ tık: “DeepDive, …” otomatik dinleme
-        self.durum_nokta = tk.Label(self.giris_cerceve, text="●", bg=ALAN, fg=YESIL, font=self.F_KUCUK)
+        self.durum_nokta = simgeler.IkonDugme(self.giris_cerceve, "nokta", 12, YESIL, bg=ALAN)
         self.durum_nokta.pack(side="right", padx=(6, 2))
         self.durum_yazi = tk.Label(self.giris_cerceve, text="", bg=ALAN)  # yer tutucu (eski arayüz uyumu)
         self.ipucu = self.durum_yazi
@@ -266,7 +267,7 @@ class Uygulama:
     # ---------- ses ----------
     def _mik_renk(self):
         if not ses or not self.dinleyici:
-            self.mik.config(fg="#4a4f5a")
+            self.mik.config(fg="#45454d")
         else:
             self.mik.config(fg=YESIL if self.otomatik else SOLUK)
 

@@ -16,7 +16,8 @@ try:
 except Exception:  # ses paketleri yoksa ses adımı atlanır
     ses = None
 
-ZEMIN, KUTU, YAZI, SOLUK, YESIL, KIRMIZI, MAVI = "#15171c", "#1f222a", "#e6e8ee", "#7d8492", "#7fd48b", "#ff7a8a", "#86b4ff"
+ZEMIN, KUTU, YAZI, SOLUK, YESIL, KIRMIZI, MAVI = "#131316", "#202025", "#ededf0", "#8a8a94", "#7fd48b", "#ff7a8a", "#e0703f"
+KUTU_ACIK = "#2a2a30"
 CUMLELER = ["DeepDive, Not Defteri'ni aç.", "DeepDive, sesi biraz kıs.", "DeepDive, dur."]
 KURULUM_KOMUTU = "irm https://claude.ai/install.ps1 | iex"
 
@@ -35,11 +36,15 @@ class Sihirbaz:
         self.sonuc: dict = {"ses": ses is not None}
         r = self.r = tk.Tk()
         r.title("DeepDive · kurulum")
-        r.geometry("640x470+300+180")
+        r.geometry("660x520+300+160")
         r.configure(bg=ZEMIN)
         r.resizable(False, False)
+        try:
+            r.iconbitmap(str(Path(__file__).parent / "deepdive.ico"))
+        except Exception:
+            pass
         self.F = ("Segoe UI", 11)
-        self.FB = ("Segoe UI", 16, "bold")
+        self.FB = ("Segoe UI Semibold", 17)
         self.sayfa = tk.Frame(r, bg=ZEMIN)
         self.sayfa.pack(fill="both", expand=True, padx=28, pady=22)
         self._baglanti_sayfasi()
@@ -56,8 +61,14 @@ class Sihirbaz:
         return l
 
     def _dugme(self, ebeveyn, metin, komut, ana=False):
-        return tk.Button(ebeveyn, text=metin, command=komut, font=self.F, relief="flat", cursor="hand2",
-                         bg=MAVI if ana else KUTU, fg=ZEMIN if ana else YAZI, activebackground=YAZI, padx=14, pady=4)
+        b = tk.Button(ebeveyn, text=metin, command=komut, font=("Segoe UI Semibold", 10), relief="flat", bd=0,
+                      cursor="hand2", bg=MAVI if ana else KUTU, fg="#ffffff" if ana else YAZI,
+                      activebackground="#f08550" if ana else KUTU_ACIK, activeforeground="#ffffff" if ana else YAZI,
+                      disabledforeground=SOLUK, padx=18, pady=7)
+        normal = b.cget("bg")
+        b.bind("<Enter>", lambda e: b.config(bg="#f08550" if ana else KUTU_ACIK))
+        b.bind("<Leave>", lambda e: b.config(bg=normal))
+        return b
 
     def _sonra(self, fn):  # iş parçacığından Tk'ye güvenli geçiş
         self.r.after(0, fn)
@@ -65,15 +76,24 @@ class Sihirbaz:
     # ---------- 1. bağlantı ----------
     def _baglanti_sayfasi(self):
         self._temizle()
-        self._etiket("DeepDive'a hoş geldin", font=self.FB, pady=(0, 6))
+        bas = tk.Frame(self.sayfa, bg=ZEMIN)
+        bas.pack(fill="x", pady=(0, 10))
+        try:
+            import logo
+            self._logo = logo.logo_resmi(48)
+            tk.Label(bas, image=self._logo, bg=ZEMIN).pack(side="left", padx=(0, 12))
+        except Exception:
+            pass
+        tk.Label(bas, text="DeepDive'a hoş geldin", fg=YAZI, bg=ZEMIN, font=("Segoe UI Semibold", 18)).pack(side="left")
         self._etiket("DeepDive, ekranını görüp senin yerine fare ve klavyeyi kullanır. Çalışması için "
                      "bilgisayarında Claude Code kurulu olmalı ve bir yapay zekâ bağlantısı seçmelisin.", SOLUK, pady=(0, 14))
         self.secim = tk.StringVar(value="api")
         ortak = dict(variable=self.secim, bg=ZEMIN, fg=YAZI, selectcolor=KUTU, activebackground=ZEMIN,
                      activeforeground=YAZI, font=("Segoe UI", 11, "bold"), anchor="w")
         tk.Radiobutton(self.sayfa, text="Anthropic API anahtarı (önerilen)", value="api", **ortak).pack(fill="x")
-        self.anahtar = tk.Entry(self.sayfa, show="•", font=self.F, bg=KUTU, fg=YAZI, insertbackground=YAZI, relief="flat")
-        self.anahtar.pack(fill="x", padx=(26, 0), pady=4, ipady=4)
+        self.anahtar = tk.Entry(self.sayfa, show="•", font=self.F, bg=KUTU, fg=YAZI, insertbackground=MAVI, relief="flat",
+                               highlightthickness=1, highlightbackground=KUTU_ACIK, highlightcolor=MAVI)
+        self.anahtar.pack(fill="x", padx=(26, 0), pady=6, ipady=7)
         self.anahtar.bind("<FocusIn>", lambda e: self.secim.set("api"))
         self._etiket("console.anthropic.com → API Keys. Anahtar bu bilgisayarda Windows şifrelemesiyle saklanır; "
                      "kullanım ücreti senin hesabına yazılır.", SOLUK, font=("Segoe UI", 9), padx=(26, 0), pady=(0, 12))
@@ -84,8 +104,12 @@ class Sihirbaz:
                      font=("Segoe UI", 9), padx=(26, 0))
         satir = tk.Frame(self.sayfa, bg=ZEMIN)
         satir.pack(fill="x", padx=(26, 0), pady=(4, 0))
-        self._dugme(satir, "Claude Code'a giriş yap", self._giris_ac).pack(side="left")
+        self.giris_d = self._dugme(satir, "Claude ile giriş yap", self._giris_ac)
+        self.giris_d.pack(side="left")
+        self.giris_etiket = tk.Label(satir, text="Giriş durumu denetleniyor…", fg=SOLUK, bg=ZEMIN, font=("Segoe UI", 9))
+        self.giris_etiket.pack(side="left", padx=12)
         self.durum = self._etiket("", SOLUK, pady=(14, 0))
+        self._giris_kontrol(lambda d: d.get("loggedIn") and not self.anahtar.get() and self.secim.set("abonelik"))
         alt = tk.Frame(self.sayfa, bg=ZEMIN)
         alt.pack(side="bottom", fill="x")
         self.devam = self._dugme(alt, "Devam", self._baglanti_dene, ana=True)
@@ -93,12 +117,59 @@ class Sihirbaz:
         self.anahtar.focus_set()
         self.r.bind("<Return>", lambda e: self._baglanti_dene())
 
+    # ---------- Claude Code girişi (claude auth login / status) ----------
+    def _giris_yazisi(self, d: dict) -> tuple[str, str]:
+        if d.get("loggedIn"):
+            plan = d.get("subscriptionType") or d.get("planTier") or d.get("authMethod") or ""
+            kim = d.get("email") or "hesabın"
+            return f"✓ Giriş yapıldı: {kim}" + (f" · {plan}" if plan else ""), YESIL
+        return "Henüz giriş yapılmadı.", SOLUK
+
+    def _giris_kontrol(self, sonra=None):
+        """Arka planda `claude auth status` sorar, sonucu etikete yazar."""
+        def is_():
+            d = kopru.giris_durumu() if _claude_var() else {"loggedIn": False}
+            self._sonra(lambda: self._giris_goster(d, sonra))
+        threading.Thread(target=is_, daemon=True).start()
+
+    def _giris_goster(self, d, sonra=None):
+        self.giris = d
+        if getattr(self, "giris_etiket", None) and self.giris_etiket.winfo_exists():
+            metin, renk = self._giris_yazisi(d)
+            self.giris_etiket.config(text=metin, fg=renk)
+            if d.get("loggedIn") and getattr(self, "giris_d", None):
+                self.giris_d.config(text="Başka hesapla giriş yap")
+        if sonra:
+            sonra(d)
+
     def _giris_ac(self):
         self.secim.set("abonelik")
         if not _claude_var():
             return self._claude_yok()
-        subprocess.Popen(["cmd", "/k", kopru.claude_yolu()], creationflags=subprocess.CREATE_NEW_CONSOLE)
-        self.durum.config(text="Açılan pencerede giriş yap (/login), sonra o pencereyi kapatıp Devam'a bas.", fg=SOLUK)
+        try:
+            p = kopru.giris_baslat()
+        except Exception as e:
+            return self.durum.config(text=f"Giriş başlatılamadı: {e}", fg=KIRMIZI)
+        self.giris_d.config(state="disabled")
+        self.durum.config(text="Tarayıcıda Anthropic giriş sayfası açıldı. Girişi onayla; burası kendiliğinden güncellenir.",
+                          fg=SOLUK)
+
+        def bekle():
+            try:
+                p.wait(timeout=600)
+            except Exception:
+                p.kill()
+            d = kopru.giris_durumu()
+            self._sonra(lambda: self._giris_bitti(d))
+        threading.Thread(target=bekle, daemon=True).start()
+
+    def _giris_bitti(self, d):
+        self.giris_d.config(state="normal")
+        self._giris_goster(d)
+        if d.get("loggedIn"):
+            self.durum.config(text="Hazır. Devam'a bas.", fg=YESIL)
+        else:
+            self.durum.config(text="Giriş tamamlanmadı. Tekrar dene.", fg=KIRMIZI)
 
     def _claude_yok(self):
         self.durum.config(fg=KIRMIZI, text="Claude Code bulunamadı. PowerShell'de şunu çalıştırıp DeepDive'ı yeniden aç:\n"
@@ -108,8 +179,13 @@ class Sihirbaz:
         if not _claude_var():
             return self._claude_yok()
         if self.secim.get() == "abonelik":
-            self.sonuc.update(baglanti="abonelik", api_anahtari=None)
-            return self._ses_sayfasi()
+            def karar(d):
+                if not d.get("loggedIn"):
+                    return self.durum.config(text="Önce “Claude ile giriş yap” ile giriş yapmalısın.", fg=KIRMIZI)
+                self.sonuc.update(baglanti="abonelik", api_anahtari=None)
+                self._ses_sayfasi()
+            self.durum.config(text="Giriş durumu denetleniyor…", fg=SOLUK)
+            return self._giris_kontrol(karar)
         k = self.anahtar.get().strip()
         if not k.startswith("sk-"):
             return self.durum.config(text="Geçerli bir API anahtarı yapıştır (sk-ant-… ile başlar).", fg=KIRMIZI)

@@ -87,6 +87,32 @@ def claude_yolu() -> str:
     return shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude.exe")
 
 
+def _giris_env() -> dict:
+    """Abonelik girişi sorgulanırken API anahtarı karışmasın."""
+    env = dict(os.environ)
+    env.pop("ANTHROPIC_API_KEY", None)
+    return env
+
+
+def giris_durumu() -> dict:
+    """`claude auth status --json`: {"loggedIn": bool, "email", "subscriptionType", ...}. Hata olursa loggedIn=False."""
+    try:
+        r = subprocess.run([claude_yolu(), "auth", "status", "--json"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=20, env=_giris_env(),
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        d = json.loads(r.stdout or "{}")
+        return d if isinstance(d, dict) else {"loggedIn": False}
+    except Exception as e:
+        return {"loggedIn": False, "hata": str(e)[:160]}
+
+
+def giris_baslat() -> subprocess.Popen:
+    """`claude auth login --claudeai`: tarayıcıda Anthropic giriş sayfasını açar; giriş bitince süreç kapanır.
+    Kod yapıştırma gerekirse diye küçük bir konsol penceresinde çalışır."""
+    return subprocess.Popen([claude_yolu(), "auth", "login", "--claudeai"], env=_giris_env(),
+                            creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+
+
 def mcp_ayari(kuru: bool) -> Path:
     p = KOK / ".mcp-masaustu.json"
     p.write_text(json.dumps({"mcpServers": {"masaustu": {
