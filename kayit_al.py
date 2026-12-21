@@ -13,26 +13,26 @@ import numpy as np
 import ses
 
 CUMLELER = [
-    "Claude, Not Defteri'ni aç ve selamlar yaz.",
-    "Claude, Chrome'daki bütün sekmeleri kapat.",
-    "Claude, masaüstündeki rapor dosyasını aç.",
-    "Claude, YouTube'da Barış Manço şarkılarını ara.",
-    "Claude, bu pencereyi küçült.",
-    "Claude, Excel'de yeni bir sayfa oluştur ve başlığa satış tablosu yaz.",
-    "Claude, indirilenler klasörünü aç.",
-    "Claude, sesi biraz kıs.",
-    "Claude, WhatsApp'ta annemin mesajını aç ama cevap yazma.",
-    "Claude, ekrandaki kırmızı düğmeye tıkla.",
-    "Claude, dosyayı masaüstüne kaydet ve kapat.",
-    "Claude, Word belgesindeki ilk paragrafı kalın yap.",
-    "Claude, hava durumunu Google'da ara.",
-    "Claude, sayfayı aşağı kaydır.",
+    "DeepDive, Not Defteri'ni aç ve selamlar yaz.",
+    "DeepDive, Chrome'daki bütün sekmeleri kapat.",
+    "DeepDive, masaüstündeki rapor dosyasını aç.",
+    "DeepDive, YouTube'da Barış Manço şarkılarını ara.",
+    "DeepDive, bu pencereyi küçült.",
+    "DeepDive, Excel'de yeni bir sayfa oluştur ve başlığa satış tablosu yaz.",
+    "DeepDive, indirilenler klasörünü aç.",
+    "DeepDive, sesi biraz kıs.",
+    "DeepDive, WhatsApp'ta annemin mesajını aç ama cevap yazma.",
+    "DeepDive, ekrandaki kırmızı düğmeye tıkla.",
+    "DeepDive, dosyayı masaüstüne kaydet ve kapat.",
+    "DeepDive, Word belgesindeki ilk paragrafı kalın yap.",
+    "DeepDive, hava durumunu Google'da ara.",
+    "DeepDive, sayfayı aşağı kaydır.",
     "Dur.",
-    "Claude, dur.",
-    "Claude, son açtığım dosyayı bul ve göster.",
-    "Claude, takvime yarın saat üçte toplantı ekle ama kaydetmeden önce bana sor.",
-    "Claude, şu yazıyı İngilizceye çevirip altına yaz.",
-    "Claude, ekran parlaklığını artır.",
+    "DeepDive, dur.",
+    "DeepDive, son açtığım dosyayı bul ve göster.",
+    "DeepDive, takvime yarın saat üçte toplantı ekle ama kaydetmeden önce bana sor.",
+    "DeepDive, şu yazıyı İngilizceye çevirip altına yaz.",
+    "DeepDive, ekran parlaklığını artır.",
 ]
 
 HEDEF = ses.KOK / "kayitlar" / "test-ses"
@@ -41,7 +41,7 @@ HEDEF = ses.KOK / "kayitlar" / "test-ses"
 def main():
     HEDEF.mkdir(parents=True, exist_ok=True)
     r = tk.Tk()
-    r.title("Skydive · test kaydı")
+    r.title("DeepDive · test kaydı")
     r.geometry("760x260+200+200")
     r.attributes("-topmost", True)
     r.configure(bg="#15171c")

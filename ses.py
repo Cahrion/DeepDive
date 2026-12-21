@@ -31,12 +31,21 @@ def _varsayilan_arka_uc() -> str:
 ARKA_UC = os.environ.get("SKYDIVE_STT") or _varsayilan_arka_uc()  # cpu | cpu1 (greedy) | dml (ekran kartı)
 SESSIZLIK_SN = float(os.environ.get("SKYDIVE_SESSIZLIK", "0.6"))  # konuşma bitti demek için sessizlik
 KAYDET = os.environ.get("SKYDIVE_SES_KAYDET") == "1"  # her cümleyi kayitlar/ses'e yaz (ölçüm için, yerelde kalır)
-KELIMELER = "Claude, DeepDive, Chrome, Not Defteri, sekme, pencere, masaüstü, dosya, klasör, kaydet, kapat, aç, yaz, tıkla, gönder, YouTube, WhatsApp, Excel, Word, resimler, belgeler, indirilenler, Hesap Makinesi, Dosya Gezgini, Ayarlar, Spotify, Gmail"
-ISTEM = ("Claude, ekrandaki Chrome sekmelerini kapat. Not Defteri'ni aç ve masaüstüne kaydet. "
-         "Claude, masaüstündeki resimler klasörünü aç. Hesap Makinesi'ni ve Dosya Gezgini'ni aç.")
+KELIMELER = "DeepDive, Chrome, Not Defteri, sekme, pencere, masaüstü, dosya, klasör, kaydet, kapat, aç, yaz, tıkla, gönder, YouTube, WhatsApp, Excel, Word, resimler, belgeler, indirilenler, Hesap Makinesi, Dosya Gezgini, Ayarlar, Spotify, Gmail"
+ISTEM = ("DeepDive, ekrandaki Chrome sekmelerini kapat. Not Defteri'ni aç ve masaüstüne kaydet. "
+         "DeepDive, masaüstündeki resimler klasörünü aç. Hesap Makinesi'ni ve Dosya Gezgini'ni aç.")
 
-# "Claude" Whisper'da çok farklı yazılabiliyor
+# Uyandırma sözü ("DeepDive"; eski alışkanlıkla "Claude" da) Whisper'da çok farklı yazılabiliyor
 UYANDIRMA = re.compile(r"^\W*(hey\s+|hay\s+|hi\s+)?(claude|claud|klod|kılod|klot|clod|cloud|klaud|kloud|clode|kolod|(deep|dip|dib|tip|d[iı]p)\s*-?\s*(dive|dayv|dayf|daiv|five|faiv|day)|sky\s*-?\s*(life|dive|dayv|lay)|skay\s*(dive|dayv)|skylife|skydive)\b[\s,.!:;-]*", re.I)
+
+try:  # kurulumda kullanıcının sesinden öğrenilenler (ayarlar.json)
+    import ayarlar as _ayarlar
+    _AYAR = _ayarlar.oku()
+except Exception:
+    _AYAR = {}
+_EKLER = [e for e in _AYAR.get("uyandirma_ekleri", []) if e]
+UYANDIRMA_EK = (re.compile(r"^\W*(" + "|".join(re.escape(e) for e in _EKLER) + r")\b[\s,.!:;-]*", re.I)
+                if _EKLER else None)
 
 
 class Dinleyici:
@@ -67,7 +76,7 @@ class Dinleyici:
         self._parca_bas = 0
         self.sessiz_kare = int(sessizlik_sn * 1000 / 30)
         self.en_uzun_kare = int(en_uzun_sn * 1000 / 30)
-        self.taban = 0.004  # gürültü tabanı, kendini ayarlar
+        self.taban = float(_AYAR.get("ses_taban") or 0.004)  # gürültü tabanı, kendini ayarlar
         self.acik = threading.Event()  # dinleme açık/kapalı
         self.zorla = False  # kısayolla başlatılan tek seferlik dinleme
         self._on = collections.deque(maxlen=10)  # 300 ms ön kayıt
@@ -320,8 +329,8 @@ class AkisCevirici:
 
 
 def uyandirma_ayir(metin: str) -> tuple[bool, str]:
-    """'Claude, Not Defteri'ni aç' -> (True, "Not Defteri'ni aç")."""
-    m = UYANDIRMA.match(metin)
+    """'DeepDive, Not Defteri'ni aç' -> (True, "Not Defteri'ni aç")."""
+    m = UYANDIRMA.match(metin) or (UYANDIRMA_EK.match(metin) if UYANDIRMA_EK else None)
     if not m:
         return False, metin.strip()
     kalan = metin[m.end():].strip()

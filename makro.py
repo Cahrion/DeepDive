@@ -112,7 +112,7 @@ def oynat(gorev: str, adimlar: list, log: Callable[[str], None], dur: threading.
         except Durdur:
             return False
         except Exception as e:
-            log(f"⚠ Makro tutmadı ({e}); Claude'a devrediliyor")
+            log(f"⚠ Makro tutmadı ({e}); DeepDive'a devrediliyor")
             sil(gorev)
             return False
     with _kilit:

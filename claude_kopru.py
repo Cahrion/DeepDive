@@ -1,4 +1,5 @@
-"""Görevi Claude Code CLI (claude -p) ile çalıştırır; senin claude.ai girişini kullanır, API anahtarı gerekmez."""
+"""Görevi Claude Code CLI (claude -p) ile çalıştırır. Bağlantı ayarlar.json'dan gelir: Anthropic API anahtarı
+ya da kullanıcının kendi Claude Code girişi (kurulum.py ilk açılışta sorar)."""
 from __future__ import annotations
 
 import json
@@ -15,7 +16,7 @@ KOK = Path(__file__).parent
 DURDUR = KOK / "durdur.flag"
 PY = sys.executable.replace("pythonw.exe", "python.exe")
 
-SISTEM = """Sen kullanıcının Windows bilgisayarını onun adına kullanan bir masaüstü ajanısın. Türkçe ve kısa yaz.
+SISTEM = """Adın DeepDive. Sen kullanıcının Windows bilgisayarını onun adına kullanan bir masaüstü ajanısın. Türkçe ve kısa yaz.
 Yalnız mcp__masaustu araçlarını kullan. Görevle birlikte güncel ekran görüntüsü gelirse yeniden alma, hemen eyleme geç; gelmezse ilk iş ekran_goruntusu al.
 - Hız önemli: basit görevde tek cümle bile yazmadan ilk eylemi yap. Emin olduğun ardışık adımları (ör. tıkla, yaz, Enter) arada ekran almadan art arda yap; sonra bir kez kontrol et.
 - Uygulama açmak için Başlat menüsü yerine uygulama_ac, web sitesi/arama için url_ac kullan. Düğme, menü, sekme ve alanlara mümkünse ogeye_tikla ile adıyla tıkla; olmazsa koordinatla tikla.
@@ -150,7 +151,12 @@ class Oturum:
             if self.canli():
                 return
             env = dict(os.environ, PYTHONIOENCODING="utf-8")
-            env.pop("ANTHROPIC_API_KEY", None)  # abonelik girişi kullanılsın
+            import ayarlar
+            anahtar = ayarlar.api_anahtari() if ayarlar.oku().get("baglanti") == "api" else None
+            if anahtar:
+                env["ANTHROPIC_API_KEY"] = anahtar  # kullanıcının kendi API anahtarı
+            else:
+                env.pop("ANTHROPIC_API_KEY", None)  # kullanıcının kendi Claude Code girişi
             if getattr(self, "_hata", None):
                 self._hata.close()
             self._hata = open(KOK / f"claude-hata-{id(self) % 1000}.log", "w", encoding="utf-8")
@@ -212,7 +218,7 @@ class Oturum:
                                      ensure_ascii=False) + "\n")
             p.stdin.flush()
         except OSError as e:
-            log(f"⚠ claude başlatılamadı: {e}")
+            log(f"⚠ Claude Code başlatılamadı: {e}")
         for satir in p.stdout:
             try:
                 o = json.loads(satir)
@@ -284,7 +290,7 @@ class Oturum:
             try:
                 import makro
                 if makro.kaydet(self.makro_anahtar, eylemler):
-                    log("• ⚡ Makro olarak kaydedildi: bir dahaki sefere Claude beklenmeden yapılır")
+                    log("• ⚡ Makro olarak kaydedildi: bir dahaki sefere yapay zekâ beklenmeden yapılır")
             except Exception as e:
                 log(f"• makro kaydedilemedi: {e}")
         if basarili and self.canli() and not DURDUR.exists() and BAGLAM_SN > 0:

@@ -1,5 +1,5 @@
 """DeepDive — ekranın ortasında küçük komut kutusu; sesli modda canlı logo.
-Ctrl+Space aç/kapa · Ctrl+Shift+Space sesli mod · Esc Esc durdur · Esc gizle. Görevler claude -p ile (claude.ai girişin) çalışır."""
+Ctrl+Space aç/kapa · Ctrl+Shift+Space sesli mod · Esc Esc durdur · Esc gizle. Görevler claude -p ile (API anahtarı ya da Claude Code girişi) çalışır."""
 from __future__ import annotations
 
 import os
@@ -22,6 +22,9 @@ import logo
 import uia
 from katman import Katman, ctypes, KIRMIZI as K_KIRMIZI, YESIL as K_YESIL, SARI as K_SARI
 
+import ayarlar
+import kurulum
+
 try:
     import ses
 except Exception as _e:  # ses paketleri yoksa sesli komut kapalı
@@ -29,12 +32,13 @@ except Exception as _e:  # ses paketleri yoksa sesli komut kapalı
     SES_HATA = str(_e)
 
 import re
-UYAN = re.compile(r"^\W*(hey\s+)?(cl|kl|kıl|kol|gl|dip|deep|dib|tip|sky|skay)", re.I)  # Vosk ara yazısında uyandırma sözü
+_EK_ON = "".join("|" + re.escape(e[:3]) for e in ayarlar.oku().get("uyandirma_ekleri", []) if len(e) >= 3)
+UYAN = re.compile(r"^\W*(hey\s+)?(cl|kl|kıl|kol|gl|dip|deep|dib|tip|sky|skay" + _EK_ON + ")", re.I)  # Vosk ara yazısında uyandırma sözü
 DUR = re.compile(r"\b(dur|durdur|dursun|yeter|iptal|bırak|stop)\b", re.I)
 mudahale_EYLEM = {"left_click", "double_click", "triple_click", "right_click", "middle_click", "type", "key",
                   "scroll", "mouse_move", "left_click_drag"}
 KISAYOL = "ctrl+space"
-SES_KISAYOL = "ctrl+shift+space"  # bas ve konuş, susunca kendisi gönderir ("Claude" demeye gerek yok)
+SES_KISAYOL = "ctrl+shift+space"  # bas ve konuş, susunca kendisi gönderir ("DeepDive" demeye gerek yok)
 KATMAN_PORT = 47711
 ENJEKTE = kopru.KOK / "enjekte.flag"
 KAPI = kopru.KOK / "kapi.flag"
@@ -82,12 +86,12 @@ class Uygulama:
         self._son_esc = 0.0
         self._acik = False
         self._satir_var = False
-        self.otomatik = True  # "Claude, ..." diye başlayan konuşmayı kendisi yakalar
+        self.otomatik = True  # "DeepDive, ..." diye başlayan konuşmayı kendisi yakalar
         self._zorla = False
         self.cevirici = ses.cevirici_yap() if ses else None
         self.dinleyici = None
         self.ara = None             # akışlı ara transkript (Vosk)
-        self.soru_port = None       # Claude bir soru sorduysa cevabın gideceği port
+        self.soru_port = None       # DeepDive bir soru sorduysa cevabın gideceği port
         self.olc: dict = {}         # bu görevin aşama süreleri
         self._ajan = None
         self.spek = None            # önden gönderilmiş (konuşma bitmeden) görev
@@ -135,7 +139,7 @@ class Uygulama:
         self.kapat_d = dugme("✕", KIRMIZI, self.kapat, 11)
         self.gunluk_d = dugme("≡", YAZI, self._gunluk_ac_kapa, 14)
         self.mik = dugme("🎙", VURGU, lambda: self.q.put(("ses_simdi", None)))
-        self.mik.bind("<Button-3>", lambda e: self.q.put(("oto_ac_kapa", None)))  # sağ tık: “Claude, …” otomatik dinleme
+        self.mik.bind("<Button-3>", lambda e: self.q.put(("oto_ac_kapa", None)))  # sağ tık: “DeepDive, …” otomatik dinleme
         self.durum_nokta = tk.Label(self.giris_cerceve, text="●", bg=ALAN, fg=YESIL, font=self.F_KUCUK)
         self.durum_nokta.pack(side="right", padx=(6, 2))
         self.durum_yazi = tk.Label(self.giris_cerceve, text="", bg=ALAN)  # yer tutucu (eski arayüz uyumu)
@@ -163,9 +167,9 @@ class Uygulama:
         g.tag_config("hata", foreground=KIRMIZI, lmargin1=18, lmargin2=18)
         g.tag_config("soluk", foreground=SOLUK, font=self.F_MONO)
         self.alt = tk.Label(self.c, bg=ZEMIN, fg=SOLUK, font=self.F_KUCUK,
-                            text="🎙 sesli mod · sağ tık 🎙: “Claude, …” dinleme · Esc Esc durdur")
+                            text="🎙 sesli mod · sağ tık 🎙: “DeepDive, …” dinleme · Esc Esc durdur")
 
-        # tepede hap + Claude imleci
+        # tepede hap + DeepDive imleci
         self.katman = Katman(r, self.F_GIRIS[0])
 
         self._ciz(YUK_KUCUK)
@@ -193,7 +197,7 @@ class Uygulama:
                 self.dinleyici = None
                 self.root.after(500, lambda h=str(e): self.yaz(f"⚠ Mikrofon açılamadı: {h}"))
         threading.Thread(target=self._udp_dinle, daemon=True).start()
-        kopru.isit(kuru)  # Claude oturumlarını önceden hazırla
+        kopru.isit(kuru)  # Claude Code oturumlarını önceden hazırla
         keyboard.on_press_key("esc", self._esc, suppress=False)
         r.after(40, self._isle)
         self.goster()
@@ -333,7 +337,7 @@ class Uygulama:
 
     # ---------- önden gönderim ----------
     def _spek_baslat(self):
-        """Konuşmanın ilk duraklamasında ara yazıyla (Vosk) görevi Claude'a önden gönderir. Claude düşünmeye ve
+        """Konuşmanın ilk duraklamasında ara yazıyla (Vosk) görevi DeepDive'a önden gönderir. DeepDive düşünmeye ve
         planlamaya başlar; eylemler kapi.flag silinene (kesin metin gelene) kadar MCP'de bekler."""
         if not ONDEN or self.calisiyor or self.soru_port or self.spek or not self.ara:
             return
@@ -415,7 +419,7 @@ class Uygulama:
             if gecerli and not (s["bitti"] and uia.benzerlik(s["gorev"], gorev) < 0.9):
                 return self._spek_onayla(s, gorev, zorla)
             self._spek_iptal(s)  # geçersiz/çok farklı: önden gönderilen atılır, aşağıda normal yol
-        if self.soru_port:  # Claude'un sorusuna sesli cevap ("Claude" demeye gerek yok)
+        if self.soru_port:  # DeepDive'ın sorusuna sesli cevap ("DeepDive" demeye gerek yok)
             return self._soruya_cevap(metin if not ses.anlamsiz(metin) else "")
         if ses.anlamsiz(metin):
             if zorla:
@@ -429,8 +433,8 @@ class Uygulama:
                 self._durdur("■ Sesle durduruldu")
             return
         if not (zorla or uyandi):
-            # "Claude" denmeden konuşulmuş: görmezden gel, ama ne duyduğunu kısaca göster
-            self.katman.bilgi(f"Duydum: “{metin[:50]}” — komut için “Claude, …” de", 2.5)
+            # "DeepDive" denmeden konuşulmuş: görmezden gel, ama ne duyduğunu kısaca göster
+            self.katman.bilgi(f"Duydum: “{metin[:50]}” — komut için “DeepDive, …” de", 2.5)
             return
         if not gorev:
             self.katman.bilgi("Evet? Ne yapayım?", 2.0)
@@ -572,7 +576,7 @@ class Uygulama:
                     self.otomatik = not self.otomatik
                     (self.dinleyici.acik.set if self.otomatik else self.dinleyici.acik.clear)()
                     self._mik_renk()
-                    self.katman.bilgi("Otomatik dinleme açık — “Claude, …” de" if self.otomatik
+                    self.katman.bilgi("Otomatik dinleme açık — “DeepDive, …” de" if self.otomatik
                                       else "Otomatik dinleme kapalı", 2)
                 elif tur == "ses_basladi":
                     if not self.calisiyor and self._zorla:
@@ -683,7 +687,7 @@ class Uygulama:
             self.dinleyici.acik.set()  # çalışırken "dur" için hep dinle
 
     def _makro_oynat(self, temiz: str, adimlar: list, gorev: str, ekran):
-        """Kayıtlı makroyu Claude'suz oynat; tutmazsa aynı görevi Claude'a ver."""
+        """Kayıtlı makroyu yapay zekâsız oynat; tutmazsa aynı görevi DeepDive'a ver."""
         dur = threading.Event()
         self._makro_dur = dur
         self.yaz(f"▶ {temiz}  ⚡ makro")
@@ -694,7 +698,7 @@ class Uygulama:
                 ok = makro.oynat(temiz, adimlar, lambda m: self.q.put(("log", m)), dur,
                                  bildir=lambda o: self.q.put(("katman", {**o, "t": time.time()})))
                 if ok:
-                    self.q.put(("log", f"✔ Bitti (makro, {time.perf_counter() - t0:.1f} sn, Claude kullanılmadı)"))
+                    self.q.put(("log", f"✔ Bitti (makro, {time.perf_counter() - t0:.1f} sn, yapay zekâ kullanılmadı)"))
                 elif not dur.is_set():
                     o = kopru.sec(self.kuru)
                     self.olc["gonder"] = time.perf_counter()
@@ -788,4 +792,8 @@ class Uygulama:
 
 
 if __name__ == "__main__":
+    if (kurulum.gerekli() or "--kurulum" in sys.argv) and not kurulum.calistir():
+        sys.exit(0)  # kurulum yarıda kapatıldı
+    if ses and ayarlar.oku().get("ses") is False:
+        ses = None
     Uygulama(kuru="--kuru" in sys.argv).calistir()
