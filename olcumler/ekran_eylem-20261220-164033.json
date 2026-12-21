@@ -1,0 +1,186 @@
+{
+ "yakalamadan_eyleme": {
+  "n": 8,
+  "medyan": 1732.7690124511719,
+  "p95": 1810.921311378479,
+  "min": 1596.0581302642822,
+  "max": 1826.272964477539
+ },
+ "ilk_arac": {
+  "n": 8,
+  "medyan": 1273.5112499995012,
+  "p95": 1372.7787800004078,
+  "min": 1156.320100002631,
+  "max": 1388.8043000006292
+ },
+ "ham": [
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797773928.5667958,
+   "ilk_olay": 1.1829494000012346,
+   "ilk_arac": 1.1830948999995599,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.1830948999995599,
+   "ilk_eylem_hazir": 1.533308500002022,
+   "ilk_metin": 3.1862350000010338,
+   "bitti": 5.731578900002205,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.5457255840301514,
+   "yakalamadan_eyleme": 1.6175041198730469,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.  (kuru)",
+    "🖱 Tık  · 572, 299",
+    "💬 Kırmızı TIKLA düğmesine (572, 299) tıkladım. Kuru mod açık olduğu için tıklama gerçekte uygulanmadı. İstediğin gibi kontrol için ekran görüntüsü almadım.",
+    "✔ Bitti (2 tur, 5.7 sn)"
+   ],
+   "goster_yakalama": 0.05
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797773941.1483874,
+   "ilk_olay": 1.388666099999682,
+   "ilk_arac": 1.3888043000006292,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.3888043000006292,
+   "ilk_eylem_hazir": 1.738891799999692,
+   "ilk_metin": 3.723519999999553,
+   "bitti": 6.100098300001264,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.7554709911346436,
+   "yakalamadan_eyleme": 1.826272964477539,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.  (kuru)",
+    "🖱 Tık  · 521, 371",
+    "💬 Kırmızı TIKLA düğmesine (521, 371) tıklama komutunu gönderdim. Kuru mod açık olduğu için tıklama gerçekte uygulanmadı. İstediğin gibi kontrol için ekran görüntüsü almadım.",
+    "✔ Bitti (2 tur, 6.1 sn)"
+   ],
+   "goster_yakalama": 0.05
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797773954.098656,
+   "ilk_olay": 1.2739570000012463,
+   "ilk_arac": 1.2740999000016018,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.2740999000016018,
+   "ilk_eylem_hazir": 1.6760579000001599,
+   "ilk_metin": 3.73151720000169,
+   "bitti": 7.847034099999291,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.6840689182281494,
+   "yakalamadan_eyleme": 1.7568700313568115,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.  (kuru)",
+    "🖱 Tık  · 540, 480",
+    "💬 Kırmızı TIKLA düğmesine (540, 480) bir kez tıklama komutunu gönderdim. Ancak kuru moddayım, bu yüzden tıklama gerçekte uygulanmadı ve ekran değişmedi. İstediğin gibi kontrol için ekran görüntüsü almadım.",
+    "✔ Bitti (2 tur, 7.8 sn)"
+   ],
+   "goster_yakalama": 0.05
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797773968.8083858,
+   "ilk_olay": 1.1673943000023428,
+   "ilk_arac": 1.1675375000013446,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.1675375000013446,
+   "ilk_eylem_hazir": 1.5182439000018348,
+   "ilk_metin": 3.282247400002234,
+   "bitti": 5.497217400003137,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.534677505493164,
+   "yakalamadan_eyleme": 1.616750955581665,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.  (kuru)",
+    "🖱 Tık  · 632, 427",
+    "💬 Kırmızı TIKLA düğmesine (632, 427) tıkladım. Kuru moddaydık, bu yüzden tıklama gerçekte uygulanmadı. İstediğin gibi kontrol için ekran görüntüsü almadım.",
+    "✔ Bitti (2 tur, 5.5 sn)"
+   ],
+   "goster_yakalama": 0.05
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797773981.152143,
+   "ilk_olay": 1.156178600002022,
+   "ilk_arac": 1.156320100002631,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.156320100002631,
+   "ilk_eylem_hazir": 1.5089513000020816,
+   "ilk_metin": 3.2166762000015297,
+   "bitti": 6.063965700002882,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.5280742645263672,
+   "yakalamadan_eyleme": 1.5960581302642822,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.  (kuru)",
+    "🖱 Tık  · 712, 296",
+    "💬 Kırmızı TIKLA düğmesine (712, 296) tıklama komutunu gönderdim. Kuru moddayız, bu yüzden tıklama gerçekte yapılmadı. İstediğin gibi kontrol için ekran görüntüsü almadım.",
+    "✔ Bitti (2 tur, 6.0 sn)"
+   ],
+   "goster_yakalama": 0.05
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797773994.0629184,
+   "ilk_olay": 1.2727794999991602,
+   "ilk_arac": 1.2729225999974005,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.2729225999974005,
+   "ilk_eylem_hazir": 1.6238660999988497,
+   "ilk_metin": 3.857773099996848,
+   "bitti": 5.988590400000248,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.6388685703277588,
+   "yakalamadan_eyleme": 1.7086679935455322,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.  (kuru)",
+    "🖱 Tık  · 503, 271",
+    "💬 Kırmızı TIKLA düğmesine (503, 271) tıklama komutunu gönderdim. Kuru moddayız, yani tıklama gerçekten uygulanmadı. İstediğin için ekran görüntüsü alıp kontrol etmedim.",
+    "✔ Bitti (2 tur, 6.0 sn)"
+   ],
+   "goster_yakalama": 0.05
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797774006.898294,
+   "ilk_olay": 1.2782154999986233,
+   "ilk_arac": 1.2784393000001728,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.2784393000001728,
+   "ilk_eylem_hazir": 1.673384999998234,
+   "ilk_metin": 3.86252169999716,
+   "bitti": 5.885655399997631,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.6893210411071777,
+   "yakalamadan_eyleme": 1.7569670677185059,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.  (kuru)",
+    "🖱 Tık  · 658, 358",
+    "💬 Kırmızı TIKLA düğmesine (658, 358) tıklama komutunu gönderdim. Kuru moddayız; tıklama gerçekte uygulanmadı. İstediğin gibi kontrol için ekran görüntüsü almadım.",
+    "✔ Bitti (2 tur, 5.9 sn)"
+   ],
+   "goster_yakalama": 0.05
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797774019.6434486,
+   "ilk_olay": 1.3428726000020106,
+   "ilk_arac": 1.3430170999999973,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.3430170999999973,
+   "ilk_eylem_hazir": 1.69265500000256,
+   "ilk_metin": 3.606491000002279,
+   "bitti": 7.441895200001454,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.7090809345245361,
+   "yakalamadan_eyleme": 1.7824110984802246,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.  (kuru)",
+    "🖱 Tık  · 404, 452",
+    "💬 Kırmızı TIKLA düğmesinin konumuna (404, 452) tıkladım. Kuru moddaydım, bu yüzden tıklama gerçekte uygulanmadı. İstediğin gibi sonucu ekran alarak kontrol etmedim.",
+    "✔ Bitti (2 tur, 7.4 sn)"
+   ],
+   "goster_yakalama": 0.05
+  }
+ ]
+}

@@ -1,0 +1,308 @@
+{
+ "ekran yok (model ister)": {
+  "ilk_olay": {
+   "n": 6,
+   "medyan": 1092.5867000005383,
+   "p95": 1112.2411749993262,
+   "min": 915.0726000007126,
+   "max": 1112.6097999986087
+  },
+  "ilk_metin": {
+   "n": 6,
+   "medyan": 2823.89559999865,
+   "p95": 2958.9204750018325,
+   "min": 2540.3639000032854,
+   "max": 2990.0048000017705
+  },
+  "ilk_arac": {
+   "n": 6,
+   "medyan": 1092.7551000004314,
+   "p95": 1112.4050749986054,
+   "min": 915.18619999988,
+   "max": 1112.740099997609
+  },
+  "ilk_eylem": {},
+  "bitti": {
+   "n": 6,
+   "medyan": 6534.890650000307,
+   "p95": 7614.613599999757,
+   "min": 5356.3064000009035,
+   "max": 7740.9544000001915
+  },
+  "ham": [
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773726.3943908,
+    "ilk_olay": 1.1111353000014788,
+    "ilk_arac": 1.111400000001595,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 1.111400000001595,
+    "ilk_eylem_hazir": 1.3188205000005837,
+    "ilk_metin": 2.8656675000020186,
+    "bitti": 6.401696799999627,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Kuru moddayız, o yüzden tuş gerçekte işlenmedi ve ekran değişmedi.",
+     "✔ Bitti (2 tur, 6.4 sn)"
+    ]
+   },
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773739.861984,
+    "ilk_olay": 1.0816240000021935,
+    "ilk_arac": 1.081759200002125,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 1.081759200002125,
+    "ilk_eylem_hazir": 1.2836705000008806,
+    "ilk_metin": 2.7471588000007614,
+    "bitti": 6.453754300000583,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Kuru moddaydım, bu yüzden tuş gerçekte basılmadı ve menünün açıldığını görmedim.",
+     "✔ Bitti (2 tur, 6.4 sn)"
+    ]
+   },
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773753.137501,
+    "ilk_olay": 1.103549399998883,
+    "ilk_arac": 1.1037509999987378,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 1.1037509999987378,
+    "ilk_eylem_hazir": 1.305647900000622,
+    "ilk_metin": 2.836465699998371,
+    "bitti": 7.235591199998453,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Kuru moddaydık, yani tuş gerçekten basılmadı ve ekranda bir şey değişmedi.",
+     "✔ Bitti (2 tur, 7.2 sn)"
+    ]
+   },
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773767.0945659,
+    "ilk_olay": 1.1126097999986087,
+    "ilk_arac": 1.112740099997609,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 1.112740099997609,
+    "ilk_eylem_hazir": 1.3101643999980297,
+    "ilk_metin": 2.8113254999989294,
+    "bitti": 7.7409544000001915,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Kuru modda olduğumuz için tuşa basılmış sayıldı ama ekranda bir şey değişmedi.",
+     "✔ Bitti (2 tur, 7.7 sn)"
+    ]
+   },
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773781.5632877,
+    "ilk_olay": 0.9969956000022648,
+    "ilk_arac": 0.9971452000027057,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 0.9971452000027057,
+    "ilk_eylem_hazir": 1.1997025000018766,
+    "ilk_metin": 2.9900048000017705,
+    "bitti": 6.616027000000031,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Kuru moddaydık, bu yüzden tuş gerçekte uygulanmadı ve menü açılmadı.",
+     "✔ Bitti (2 tur, 6.6 sn)"
+    ]
+   },
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773794.904732,
+    "ilk_olay": 0.9150726000007126,
+    "ilk_arac": 0.91518619999988,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 0.91518619999988,
+    "ilk_eylem_hazir": 1.1268576000002213,
+    "ilk_metin": 2.5403639000032854,
+    "bitti": 5.3563064000009035,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Kuru moddaydık, bu yüzden tuş gerçekte basılmadı ve menü açılmadı.",
+     "✔ Bitti (2 tur, 5.3 sn)"
+    ]
+   }
+  ]
+ },
+ "ekran ekli": {
+  "ilk_olay": {
+   "n": 6,
+   "medyan": 1017.614649999814,
+   "p95": 1410.3658000012729,
+   "min": 851.8352999999479,
+   "max": 1451.4176000011503
+  },
+  "ilk_metin": {
+   "n": 6,
+   "medyan": 2747.4257499998203,
+   "p95": 3308.335400000942,
+   "min": 2310.863099999551,
+   "max": 3343.637400001171
+  },
+  "ilk_arac": {
+   "n": 6,
+   "medyan": 1017.7566500005923,
+   "p95": 1410.7000750018415,
+   "min": 852.0050000006449,
+   "max": 1451.8133000019589
+  },
+  "ilk_eylem": {},
+  "bitti": {
+   "n": 6,
+   "medyan": 5413.513699999385,
+   "p95": 7394.516525002473,
+   "min": 4574.177300000883,
+   "max": 7504.517700002907
+  },
+  "ham": [
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773807.131794,
+    "ilk_olay": 0.8518352999999479,
+    "ilk_arac": 0.8520050000006449,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 0.8520050000006449,
+    "ilk_eylem_hazir": 1.0630405000010796,
+    "ilk_metin": 2.310863099999551,
+    "bitti": 4.574177300000883,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Kuru moddayız; komut gerçekte çalışmadığı için ekranda bir değişiklik olmadı.",
+     "✔ Bitti (2 tur, 4.6 sn)"
+    ]
+   },
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773818.5307887,
+    "ilk_olay": 0.9438856000015221,
+    "ilk_arac": 0.9440391000025556,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 0.9440391000025556,
+    "ilk_eylem_hazir": 1.146425500002806,
+    "ilk_metin": 2.465269600001193,
+    "bitti": 4.883248800000729,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Kuru moddayız, bu yüzden tuş gerçekte basılmadı ve ekranda bir değişiklik olmadı.",
+     "✔ Bitti (2 tur, 4.9 sn)"
+    ]
+   },
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773830.2245417,
+    "ilk_olay": 1.0913436999981059,
+    "ilk_arac": 1.091474199998629,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 1.091474199998629,
+    "ilk_eylem_hazir": 1.3118485999984841,
+    "ilk_metin": 2.5405419999988226,
+    "bitti": 5.073883899996872,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Kuru moddayız, bu yüzden tuş gerçekte basılmadı ve ekran değişmedi.",
+     "✔ Bitti (2 tur, 5.1 sn)"
+    ]
+   },
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773842.459245,
+    "ilk_olay": 1.4514176000011503,
+    "ilk_arac": 1.4518133000019589,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 1.4518133000019589,
+    "ilk_eylem_hazir": 1.653732200000377,
+    "ilk_metin": 3.2024294000002556,
+    "bitti": 5.753143500001897,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Kuru moddaydım, bu yüzden tuş basımı gerçekten uygulanmadı ve ekran değişmedi.",
+     "✔ Bitti (2 tur, 5.7 sn)"
+    ]
+   },
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773855.0146682,
+    "ilk_olay": 0.8819911999999022,
+    "ilk_arac": 0.8821305999990727,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 0.8821305999990727,
+    "ilk_eylem_hazir": 1.0939588000001095,
+    "ilk_metin": 2.954309500000818,
+    "bitti": 7.06451300000117,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Bu bir deneme çalıştırmasıydı, tuşa gerçekten basılmadı ve ekran değişmedi.",
+     "✔ Bitti (2 tur, 7.0 sn)"
+    ]
+   },
+   {
+    "gonder": 0.0,
+    "gonder_duvar": 1797773868.9619024,
+    "ilk_olay": 1.2872104000016407,
+    "ilk_arac": 1.2873604000014893,
+    "ilk_arac_adi": "tus",
+    "ilk_eylem_basla": 1.2873604000014893,
+    "ilk_eylem_hazir": 1.490231900002982,
+    "ilk_metin": 3.343637400001171,
+    "bitti": 7.504517700002907,
+    "tur": 2,
+    "ilk_eylem_uygulandi": null,
+    "yakalamadan_eyleme": null,
+    "satirlar": [
+     "▶ Başlat menüsünü aç.  (kuru)",
+     "⌨ Tuş  super",
+     "💬 Başlat menüsünü açmak için Windows tuşuna bastım. Kuru moddayız, bu yüzden tuşa gerçekte basılmadı ve ekran değişmedi.",
+     "✔ Bitti (2 tur, 7.5 sn)"
+    ]
+   }
+  ]
+ }
+}

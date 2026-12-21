@@ -1,0 +1,25 @@
+{
+ "dml": {
+  "sure": {
+   "n": 2,
+   "medyan": 2438.9138000005914,
+   "p95": 2669.2719500006206,
+   "min": 2182.960300000559,
+   "max": 2694.867300000624
+  },
+  "ham": [
+   {
+    "dosya": "ornek.wav",
+    "sn": 3.394,
+    "sure": 2.694867300000624,
+    "metin": "Not Defteri'ni aç ve merhaba yaz."
+   },
+   {
+    "dosya": "ornek2.wav",
+    "sn": 5.5036875,
+    "sure": 2.182960300000559,
+    "metin": "Masaustan deki resimiler klaseren uacven son doceye goster."
+   }
+  ]
+ }
+}

@@ -1,0 +1,12 @@
+anthropic
+mss
+pyautogui
+pillow
+keyboard
+pyperclip
+mcp
+sounddevice
+numpy
+faster-whisper
+vosk
+onnxruntime-directml

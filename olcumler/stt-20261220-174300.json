@@ -1,0 +1,194 @@
+{
+ "dml": {
+  "sure": {
+   "n": 20,
+   "medyan": 2013.681300000826,
+   "p95": 2328.132519999963,
+   "min": 1760.7218000011926,
+   "max": 2423.264000000927
+  },
+  "ham": [
+   {
+    "dosya": "01.wav",
+    "sn": 3.36,
+    "sure": 2.423264000000927,
+    "metin": "Claude, Not Defteri'ni aç ve selamlar yaz.",
+    "ref": "Claude, Not Defteri'ni aç ve selamlar yaz.",
+    "hata": 0,
+    "kelime": 8
+   },
+   {
+    "dosya": "02.wav",
+    "sn": 3.12,
+    "sure": 2.247584299999289,
+    "metin": "Claude, Chrome'daki bütün sekmeleri kapat.",
+    "ref": "Claude, Chrome'daki bütün sekmeleri kapat.",
+    "hata": 0,
+    "kelime": 6
+   },
+   {
+    "dosya": "03.wav",
+    "sn": 3.21,
+    "sure": 2.2358628000001772,
+    "metin": "Claude, masaüstündeki rapor da sitesini aç.",
+    "ref": "Claude, masaüstündeki rapor dosyasını aç.",
+    "hata": 2,
+    "kelime": 5
+   },
+   {
+    "dosya": "04.wav",
+    "sn": 3.72,
+    "sure": 2.258320699998876,
+    "metin": "Claude, YouTube'da Barış Manço şarkılarını ara.",
+    "ref": "Claude, YouTube'da Barış Manço şarkılarını ara.",
+    "hata": 0,
+    "kelime": 7
+   },
+   {
+    "dosya": "05.wav",
+    "sn": 2.34,
+    "sure": 2.0584883999981685,
+    "metin": "Claude bu pencereyi küçült.",
+    "ref": "Claude, bu pencereyi küçült.",
+    "hata": 0,
+    "kelime": 4
+   },
+   {
+    "dosya": "06.wav",
+    "sn": 4.71,
+    "sure": 2.323125599999912,
+    "metin": "Claude, Excel'de yeni bir sayfa oluştur ve başlığa satış tablosu yaz.",
+    "ref": "Claude, Excel'de yeni bir sayfa oluştur ve başlığa satış tablosu yaz.",
+    "hata": 0,
+    "kelime": 12
+   },
+   {
+    "dosya": "07.wav",
+    "sn": 3.15,
+    "sure": 2.012927400002809,
+    "metin": "Claude, İndirilenler klasörünü aç.",
+    "ref": "Claude, indirilenler klasörünü aç.",
+    "hata": 0,
+    "kelime": 4
+   },
+   {
+    "dosya": "08.wav",
+    "sn": 2.58,
+    "sure": 1.898582299996633,
+    "metin": "Claude, Sesi biraz kız.",
+    "ref": "Claude, sesi biraz kıs.",
+    "hata": 1,
+    "kelime": 4
+   },
+   {
+    "dosya": "09.wav",
+    "sn": 4.29,
+    "sure": 2.0786144000012428,
+    "metin": "Claude, WhatsApp'ta annemin mesajını aç ama cevap yazma.",
+    "ref": "Claude, WhatsApp'ta annemin mesajını aç ama cevap yazma.",
+    "hata": 0,
+    "kelime": 9
+   },
+   {
+    "dosya": "10.wav",
+    "sn": 3.3,
+    "sure": 2.014435199998843,
+    "metin": "Claude, ekrandaki kırmızı düğmeye tıkla.",
+    "ref": "Claude, ekrandaki kırmızı düğmeye tıkla.",
+    "hata": 0,
+    "kelime": 5
+   },
+   {
+    "dosya": "11.wav",
+    "sn": 3.51,
+    "sure": 1.9509394999986398,
+    "metin": "Claude dosiyi masaüstüne kaydet ve kapat.",
+    "ref": "Claude, dosyayı masaüstüne kaydet ve kapat.",
+    "hata": 1,
+    "kelime": 6
+   },
+   {
+    "dosya": "12.wav",
+    "sn": 3.99,
+    "sure": 1.9891008000013244,
+    "metin": "Claude, Word belgesindeki ilk paragrafı kalın yap.",
+    "ref": "Claude, Word belgesindeki ilk paragrafı kalın yap.",
+    "hata": 0,
+    "kelime": 7
+   },
+   {
+    "dosya": "13.wav",
+    "sn": 2.88,
+    "sure": 1.9092325999990862,
+    "metin": "Claude hava durumunu Google'da ara.",
+    "ref": "Claude, hava durumunu Google'da ara.",
+    "hata": 0,
+    "kelime": 6
+   },
+   {
+    "dosya": "14.wav",
+    "sn": 2.76,
+    "sure": 1.9028341000012006,
+    "metin": "Claude sayfayı aşağıya kaydır.",
+    "ref": "Claude, sayfayı aşağı kaydır.",
+    "hata": 1,
+    "kelime": 4
+   },
+   {
+    "dosya": "15.wav",
+    "sn": 1.44,
+    "sure": 1.7607218000011926,
+    "metin": "Dur.",
+    "ref": "Dur.",
+    "hata": 0,
+    "kelime": 1
+   },
+   {
+    "dosya": "16.wav",
+    "sn": 1.86,
+    "sure": 1.8090491999973892,
+    "metin": "Claude, Dur.",
+    "ref": "Claude, dur.",
+    "hata": 0,
+    "kelime": 2
+   },
+   {
+    "dosya": "17.wav",
+    "sn": 3.45,
+    "sure": 1.94927860000098,
+    "metin": "Claude son açtığım dosyayı bul ve göster.",
+    "ref": "Claude, son açtığım dosyayı bul ve göster.",
+    "hata": 0,
+    "kelime": 7
+   },
+   {
+    "dosya": "18.wav",
+    "sn": 6.0,
+    "sure": 2.162966099996993,
+    "metin": "Claude takvimime yarın saat 3'te toplantı ekle ama kaydetmeden önce bana sor.",
+    "ref": "Claude, takvime yarın saat üçte toplantı ekle ama kaydetmeden önce bana sor.",
+    "hata": 3,
+    "kelime": 12
+   },
+   {
+    "dosya": "19.wav",
+    "sn": 3.84,
+    "sure": 2.023668699999689,
+    "metin": "Claude şu yazıyı İngilizce'ye çevirip altına yaz.",
+    "ref": "Claude, şu yazıyı İngilizceye çevirip altına yaz.",
+    "hata": 2,
+    "kelime": 7
+   },
+   {
+    "dosya": "20.wav",
+    "sn": 2.82,
+    "sure": 1.942220400000224,
+    "metin": "Claude, ekran parlaklığını arttır.",
+    "ref": "Claude, ekran parlaklığını artır.",
+    "hata": 1,
+    "kelime": 4
+   }
+  ],
+  "wer": 0.09166666666666666
+ }
+}

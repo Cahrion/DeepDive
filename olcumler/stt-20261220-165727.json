@@ -1,0 +1,71 @@
+{
+ "dml": {
+  "sure": {
+   "n": 2,
+   "medyan": 7277.369250001357,
+   "p95": 7351.9118850003,
+   "min": 7194.544100002531,
+   "max": 7360.194400000182
+  },
+  "ham": [
+   {
+    "dosya": "ornek.wav",
+    "sn": 3.394,
+    "sure": 7.194544100002531,
+    "metin": "Not Defteri'ni aç ve merhaba yaz."
+   },
+   {
+    "dosya": "ornek2.wav",
+    "sn": 5.5036875,
+    "sure": 7.360194400000182,
+    "metin": "Masaustan deki resimiler klaseren uacven son doceye goster."
+   }
+  ]
+ },
+ "cpu1": {
+  "sure": {
+   "n": 2,
+   "medyan": 11609.441449998485,
+   "p95": 11777.669224998499,
+   "min": 11422.52169999847,
+   "max": 11796.3611999985
+  },
+  "ham": [
+   {
+    "dosya": "ornek.wav",
+    "sn": 3.394,
+    "sure": 11.7963611999985,
+    "metin": "Not Defteri'ni aç ve merhaba yaz."
+   },
+   {
+    "dosya": "ornek2.wav",
+    "sn": 5.5036875,
+    "sure": 11.42252169999847,
+    "metin": "Masaüstendeke resimeler klasörünün acven son doşiye goster."
+   }
+  ]
+ },
+ "cpu": {
+  "sure": {
+   "n": 2,
+   "medyan": 12038.087349999842,
+   "p95": 12251.722104999135,
+   "min": 11800.715400000627,
+   "max": 12275.459299999056
+  },
+  "ham": [
+   {
+    "dosya": "ornek.wav",
+    "sn": 3.394,
+    "sure": 12.275459299999056,
+    "metin": "Not Defteri'ni aç ve merhaba yaz."
+   },
+   {
+    "dosya": "ornek2.wav",
+    "sn": 5.5036875,
+    "sure": 11.800715400000627,
+    "metin": "Masastan Deki Rezimiler Claeseren Uacven son Doshiye Goster."
+   }
+  ]
+ }
+}

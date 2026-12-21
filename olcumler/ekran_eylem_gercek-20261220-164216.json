@@ -1,0 +1,164 @@
+{
+ "yakalamadan_eyleme": {
+  "n": 6,
+  "medyan": 1765.6428813934326,
+  "p95": 1821.4020729064941,
+  "min": 1664.567470550537,
+  "max": 1829.2038440704346
+ },
+ "ilk_arac": {
+  "n": 6,
+  "medyan": 1319.8587999995652,
+  "p95": 1383.8522999985798,
+  "min": 1226.6961999994237,
+  "max": 1393.3030999978655
+ },
+ "ham": [
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797774063.010571,
+   "ilk_olay": 1.3931476999969163,
+   "ilk_arac": 1.3933030999978655,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.3933030999978655,
+   "ilk_eylem_hazir": 1.7442621999980474,
+   "ilk_metin": 3.3349493999994593,
+   "bitti": 5.319257399998605,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.7600104808807373,
+   "yakalamadan_eyleme": 1.8292038440704346,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.",
+    "🖱 Tık  · 601, 356",
+    "💬 TIKLA düğmesine tıkladım. İstediğin gibi ekran görüntüsü almadım, bu yüzden tıklamanın sonucunu kontrol etmedim.",
+    "✔ Bitti (2 tur, 5.3 sn)"
+   ],
+   "goster_yakalama": 0.05,
+   "isabet": true,
+   "goster_tik": 6.183781799998542
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797774075.2186234,
+   "ilk_olay": 1.3066512000004877,
+   "ilk_arac": 1.3067861000017729,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.3067861000017729,
+   "ilk_eylem_hazir": 1.6575424000002386,
+   "ilk_metin": 3.06675720000203,
+   "bitti": 4.941471300000558,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.6756112575531006,
+   "yakalamadan_eyleme": 1.747509241104126,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.",
+    "🖱 Tık  · 704, 302",
+    "💬 Kırmızı TIKLA düğmesine tıkladım. İstediğin gibi kontrol için ekran görüntüsü almadım.",
+    "✔ Bitti (2 tur, 4.9 sn)"
+   ],
+   "goster_yakalama": 0.05,
+   "isabet": true,
+   "goster_tik": 5.9466017999984615
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797774087.191716,
+   "ilk_olay": 1.3326597999985097,
+   "ilk_arac": 1.3329314999973576,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.3329314999973576,
+   "ilk_eylem_hazir": 1.6834383999994316,
+   "ilk_metin": 3.2955239999973855,
+   "bitti": 5.2692753999981505,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.7002131938934326,
+   "yakalamadan_eyleme": 1.7837765216827393,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.",
+    "🖱 Tık  · 657, 453",
+    "💬 Kırmızı TIKLA düğmesine tıkladım. İstediğin gibi kontrol için ekran görüntüsü almadım.",
+    "✔ Bitti (2 tur, 5.2 sn)"
+   ],
+   "goster_yakalama": 0.05,
+   "isabet": true,
+   "goster_tik": 6.152121799997985
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797774099.338601,
+   "ilk_olay": 1.3553552000012132,
+   "ilk_arac": 1.3554999000007228,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.3554999000007228,
+   "ilk_eylem_hazir": 1.7058977000015147,
+   "ilk_metin": 3.528534800003399,
+   "bitti": 5.314265600001818,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.7244014739990234,
+   "yakalamadan_eyleme": 1.7979967594146729,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.",
+    "🖱 Tık  · 404, 317",
+    "💬 Kırmızı TIKLA düğmesine tıkladım. İstediğin gibi sonrasında ekran görüntüsü almadım, bu yüzden tıklamanın etkisini görmedim.",
+    "✔ Bitti (2 tur, 5.3 sn)"
+   ],
+   "goster_yakalama": 0.05,
+   "isabet": true,
+   "goster_tik": 6.176860599996871
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797774111.5193825,
+   "ilk_olay": 1.2265608999987307,
+   "ilk_arac": 1.2266961999994237,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.2266961999994237,
+   "ilk_eylem_hazir": 1.5767215999985638,
+   "ilk_metin": 3.1713234999988344,
+   "bitti": 5.471827099998336,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.5948433876037598,
+   "yakalamadan_eyleme": 1.664567470550537,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.",
+    "🖱 Tık  · 631, 397",
+    "💬 Kırmızı TIKLA düğmesine tıkladım. İstediğin gibi sonrasında ekran almadım, bu yüzden tıklamanın tuttuğunu görmedim.",
+    "✔ Bitti (2 tur, 5.5 sn)"
+   ],
+   "goster_yakalama": 0.05,
+   "isabet": true,
+   "goster_tik": 6.3625647999979265
+  },
+  {
+   "gonder": 0.0,
+   "gonder_duvar": 1797774123.8819754,
+   "ilk_olay": 1.2466432000001078,
+   "ilk_arac": 1.2467753999990236,
+   "ilk_arac_adi": "tikla",
+   "ilk_eylem_basla": 1.2467753999990236,
+   "ilk_eylem_hazir": 1.5975985000004584,
+   "ilk_metin": 3.4319733000011183,
+   "bitti": 5.62537599999996,
+   "tur": 2,
+   "ilk_eylem_uygulandi": 1.6145539283752441,
+   "yakalamadan_eyleme": 1.6802475452423096,
+   "satirlar": [
+    "▶ Ekrandaki kırmızı TIKLA düğmesine tıkla. Başka bir şey yapma, kontrol için ekran alma.",
+    "🖱 Tık  · 523, 477",
+    "💬 Kırmızı TIKLA düğmesine tıkladım. İstediğin gibi sonrasında kontrol için ekran görüntüsü almadım.",
+    "✔ Bitti (2 tur, 5.6 sn)"
+   ],
+   "goster_yakalama": 0.05,
+   "isabet": true,
+   "goster_tik": 6.501676399999269
+  }
+ ],
+ "isabet": 6,
+ "goster_tik": {
+  "n": 6,
+  "medyan": 6180.321199997707,
+  "p95": 6466.898499998933,
+  "min": 5946.6017999984615,
+  "max": 6501.676399999269
+ }
+}

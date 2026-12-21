@@ -1,0 +1,201 @@
+{
+ "arka": "dml",
+ "sonlanma": {
+  "n": 10,
+  "medyan": 600.2833500006091,
+  "p95": 601.2209899998197,
+  "min": 599.0945000012289,
+  "max": 601.5683000005083
+ },
+ "stt": {
+  "n": 10,
+  "medyan": 6942.288900001586,
+  "p95": 7763.839270000425,
+  "min": 6759.25880000068,
+  "max": 8012.116600002628
+ },
+ "son_kararli_metin": {
+  "n": 10,
+  "medyan": 7542.234400001689,
+  "p95": 8364.09993000052,
+  "min": 7359.62660000223,
+  "max": 8612.294100003055
+ },
+ "ekran_bekleme": {
+  "n": 10,
+  "medyan": 0.010249998013023287,
+  "p95": 0.015585000437567938,
+  "min": 0.005999998393235728,
+  "max": 0.017700000171316788
+ },
+ "model_ilk_arac": {
+  "n": 10,
+  "medyan": 1167.7621500002715,
+  "p95": 1414.4606150008256,
+  "min": 1015.5080000004091,
+  "max": 1512.0067999996536
+ },
+ "model_ilk_eylem": {
+  "n": 10,
+  "medyan": 1386.6370916366577,
+  "p95": 1669.1002368927002,
+  "min": 1233.3989143371582,
+  "max": 1710.1826667785645
+ },
+ "son_ilk_gorunur": {
+  "n": 10,
+  "medyan": 8725.628600001073,
+  "p95": 9606.721755000215,
+  "min": 8436.11890000102,
+  "max": 9907.92390000206
+ },
+ "son_ilk_eylem": {
+  "n": 10,
+  "medyan": 8943.408492117669,
+  "p95": 9883.698316307346,
+  "min": 8654.009814337769,
+  "max": 10231.574778143113
+ },
+ "ham": [
+  {
+   "dosya": "ornek.wav",
+   "metin": "Not Defteri'ni aç ve merhaba yaz.",
+   "erken": true,
+   "sonlanma": 0.6003622999996878,
+   "stt": 7.460389199997735,
+   "ekran_bekleme": 1.04000027931761e-05,
+   "model_ilk_arac": 1.1774559000004956,
+   "model_ilk_metin": 3.0289633000029426,
+   "model_ilk_eylem": 1.397386074066162,
+   "son_kararli_metin": 8.060751499997423,
+   "son_ilk_gorunur": 9.238585799997963,
+   "son_ilk_eylem": 9.45851597406363
+  },
+  {
+   "dosya": "ornek2.wav",
+   "metin": "Masaustan deki resimiler klaserin uacven son doceye goster.",
+   "erken": true,
+   "sonlanma": 0.6001775000004272,
+   "stt": 8.012116600002628,
+   "ekran_bekleme": 1.7700000171316788e-05,
+   "model_ilk_arac": 1.2952375000022585,
+   "model_ilk_metin": 3.3086861000010686,
+   "model_ilk_eylem": 1.6188883781433105,
+   "son_kararli_metin": 8.612294100003055,
+   "son_ilk_gorunur": 9.90792390000206,
+   "son_ilk_eylem": 10.231574778143113
+  },
+  {
+   "dosya": "ornek.wav",
+   "metin": "Not Defteri'ni aç ve merhaba yaz.",
+   "erken": true,
+   "sonlanma": 0.6000406999992265,
+   "stt": 6.8962071999994805,
+   "ekran_bekleme": 8.800001523923129e-06,
+   "model_ilk_arac": 1.0576765999976487,
+   "model_ilk_metin": 2.678581199998007,
+   "model_ilk_eylem": 1.2772884368896484,
+   "son_kararli_metin": 7.496247899998707,
+   "son_ilk_gorunur": 8.554337199999281,
+   "son_ilk_eylem": 8.773949036891281
+  },
+  {
+   "dosya": "ornek2.wav",
+   "metin": "Masaustan deki resimiler klaserin uacven son doceye goster.",
+   "erken": true,
+   "sonlanma": 0.6003111000027275,
+   "stt": 7.029612099999213,
+   "ekran_bekleme": 1.300000076298602e-05,
+   "model_ilk_arac": 1.1351136999983282,
+   "model_ilk_metin": 2.8256183999983477,
+   "model_ilk_eylem": 1.352853775024414,
+   "son_kararli_metin": 7.62992320000194,
+   "son_ilk_gorunur": 8.7654892999999,
+   "son_ilk_eylem": 8.983229375025985
+  },
+  {
+   "dosya": "ornek.wav",
+   "metin": "Not Defteri'ni aç ve merhaba yaz.",
+   "erken": true,
+   "sonlanma": 0.6002555999984907,
+   "stt": 6.8200821000027645,
+   "ekran_bekleme": 1.1199997970834374e-05,
+   "model_ilk_arac": 1.015508000000409,
+   "model_ilk_metin": 2.945883899999899,
+   "model_ilk_eylem": 1.2333989143371582,
+   "son_kararli_metin": 7.420337700001255,
+   "son_ilk_gorunur": 8.43611890000102,
+   "son_ilk_eylem": 8.654009814337769
+  },
+  {
+   "dosya": "ornek2.wav",
+   "metin": "Masaustan deki resimiler klaserin uacven son doceye goster.",
+   "erken": true,
+   "sonlanma": 0.5990945000012289,
+   "stt": 6.928276200000255,
+   "ekran_bekleme": 5.999998393235728e-06,
+   "model_ilk_arac": 1.1580684000000474,
+   "model_ilk_metin": 2.9048555999979726,
+   "model_ilk_eylem": 1.3758881092071533,
+   "son_kararli_metin": 7.527370700001484,
+   "son_ilk_gorunur": 8.685767900002247,
+   "son_ilk_eylem": 8.903587609209353
+  },
+  {
+   "dosya": "ornek.wav",
+   "metin": "Not Defteri'ni aç ve merhaba yaz.",
+   "erken": true,
+   "sonlanma": 0.6003678000015498,
+   "stt": 6.75925880000068,
+   "ekran_bekleme": 1.0199997632298619e-05,
+   "model_ilk_arac": 1.1984162999979162,
+   "model_ilk_metin": 3.020661700000346,
+   "model_ilk_eylem": 1.415503740310669,
+   "son_kararli_metin": 7.35962660000223,
+   "son_ilk_gorunur": 8.558376299999509,
+   "son_ilk_eylem": 8.775463740312262
+  },
+  {
+   "dosya": "ornek2.wav",
+   "metin": "Masaustan deki resimiler klaserin uacven son doceye goster.",
+   "erken": true,
+   "sonlanma": 0.6007964999989781,
+   "stt": 6.9563016000029165,
+   "ekran_bekleme": 1.0299998393747956e-05,
+   "model_ilk_arac": 1.1007028999993054,
+   "model_ilk_metin": 3.0404328999975405,
+   "model_ilk_eylem": 1.3347110748291016,
+   "son_kararli_metin": 7.557098100001895,
+   "son_ilk_gorunur": 8.658154500000819,
+   "son_ilk_eylem": 8.892162674830615
+  },
+  {
+   "dosya": "ornek.wav",
+   "metin": "Not Defteri'ni aç ve merhaba yaz.",
+   "erken": true,
+   "sonlanma": 0.6015683000005083,
+   "stt": 6.877620600000228,
+   "ekran_bekleme": 7.800001185387373e-06,
+   "model_ilk_arac": 1.5120067999996536,
+   "model_ilk_metin": 3.1072533000005933,
+   "model_ilk_eylem": 1.7101826667785645,
+   "son_kararli_metin": 7.479188900000736,
+   "son_ilk_gorunur": 8.99156740000035,
+   "son_ilk_eylem": 9.18974326677926
+  },
+  {
+   "dosya": "ornek2.wav",
+   "metin": "Masaustan deki resimiler klaserin uacven son doceye goster.",
+   "erken": true,
+   "sonlanma": 0.6002488999984052,
+   "stt": 6.988793500000611,
+   "ekran_bekleme": 1.0100000508828089e-05,
+   "model_ilk_arac": 1.2912735999998404,
+   "model_ilk_metin": 3.0896418999982416,
+   "model_ilk_eylem": 1.4964499473571777,
+   "son_kararli_metin": 7.589042399999016,
+   "son_ilk_gorunur": 8.880687799999578,
+   "son_ilk_eylem": 9.085864147356915
+  }
+ ]
+}
