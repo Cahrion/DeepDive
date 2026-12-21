@@ -1,0 +1,55 @@
+{
+ "eski": {
+  "n": 1,
+  "medyan": 3820.824890206495,
+  "p95": 3820.824890206495,
+  "min": 3820.824890206495,
+  "max": 3820.824890206495
+ },
+ "onden": {
+  "n": 1,
+  "medyan": 4132.2295719292015,
+  "p95": 4132.2295719292015,
+  "min": 4132.2295719292015,
+  "max": 4132.2295719292015
+ },
+ "onden_oran": 1.0,
+ "duzeltme_oran": 1.0,
+ "ham": [
+  {
+   "spek": false,
+   "gorev": "Not Defteri'ni aç ve selamlar yaz.",
+   "ara": null,
+   "onden": false,
+   "degisti": null,
+   "stt": 2.258932700000514,
+   "gonder_onceki": 2.258953599999586,
+   "ilk_eylem_adi": "yapiyor",
+   "son_ilk_eylem": 3.820824890206495,
+   "log": [
+    "▶ Not Defteri'ni aç ve selamlar yaz.  (kuru)",
+    "🖱 Uygulama aç  · Not Defteri"
+   ],
+   "dosya": "01.wav"
+  },
+  {
+   "spek": true,
+   "gorev": "Not Defteri'ni aç ve selamlar yaz.",
+   "ara": "pilot motifleri ağaç ve",
+   "onden": true,
+   "degisti": true,
+   "stt": 2.6667068999995536,
+   "gonder_onceki": 0.38591599999926984,
+   "ilk_eylem_adi": "yapiyor",
+   "son_ilk_eylem": 4.1322295719292015,
+   "log": [
+    "▶ pilot motifleri ağaç ve  (kuru)",
+    "💬 Taslak belirsiz; kesin komutu almak için ilk adım olarak sohbet kutusuna odaklanıyorum.",
+    "🖱 Tık  · 900, 808",
+    "🖱 Uygulama aç  · Not Defteri",
+    "⌨ Yazıyor  “selamlar”"
+   ],
+   "dosya": "01.wav"
+  }
+ ]
+}

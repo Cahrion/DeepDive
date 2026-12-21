@@ -5,6 +5,7 @@
   python olcum.py model 5             model: görev gönder → ilk metin / ilk araç / ilk eylem (kuru mod)
   python olcum.py ekran_eylem 5       ekran değişikliği → tık, model yolu (görüntü yakalanır, model karar verir; kuru mod)
   python olcum.py stt <klasör> [arka uçlar]   wav'lar üzerinde STT süresi (+ .txt varsa doğruluk)
+  python olcum.py onden <klasör> [dml|cpu] [n]   eski yol vs konuşurken önden gönderim (söz sonu → ilk eylem)
   python olcum.py sonlanma <klasör>   konuşma sonu algılama gecikmesi (wav'lar Dinleyici'den geçirilir)
 """
 from __future__ import annotations
@@ -171,7 +172,7 @@ class UDPDinle:
 
 
 EYLEM = {"left_click", "double_click", "right_click", "triple_click", "middle_click", "type", "key", "scroll",
-         "mouse_move", "left_click_drag"}
+         "mouse_move", "left_click_drag", "yapiyor"}
 
 
 def _model_tur(o, gorev, ekranli: bool, udp: UDPDinle, ajan):
@@ -449,6 +450,142 @@ def uctan(klasor: str, arka: str = "dml", n: int = 0, gorev_sabit: str | None = 
     kaydet(f"uctan-{arka}", rr)
 
 
+SPEK_NOT = ("\n\n(Bu görev KONUŞMA SÜRERKEN ara tanıyıcıdan alındı; kaba bir taslak, kelimeler yanlış duyulmuş olabilir. "
+            "Kesin metin ilk eylem aracının sonucunda bildirilecek; eylemler o ana kadar bekletilir. Hemen ilk adımı planlayıp çağır.)")
+SES_NOT = ("\n\n(Bu görev sesli komuttan yazıya çevrildi; duyma hataları olabilir. Küçük yazım hatalarını düzelt; ama ne "
+           "istendiği belirsizse ekrandan tahmin edip uygulama, kullaniciya_sor ile sor.)")
+
+
+def _onden_kos(sesv, spek: bool, arka: str, c, ara, aj, udp, kopru):
+    """Bir kaydı gerçek zamanlı akıtır. spek=False: eski yol (kesin metin gelince gönder).
+    spek=True: ilk duraklamada Vosk ara yazısıyla önden gönder, kesin metinde kapıyı aç."""
+    import ses
+    import uia
+    olay, st, erken, ekr = {}, {"spek": None}, {}, {}
+    bitti = threading.Event()
+    o = kopru.sec(True)
+
+    def gonder(metin, kapi):
+        udp.olaylar.clear()
+        olay["gonder"], olay["gonder_duvar"] = time.perf_counter(), time.time()
+        th = threading.Thread(target=lambda: o.calistir(metin, lambda m: olay.setdefault("log", []).append(m),
+                                                        ekran_jpeg_b64=ekr.get("b"), kapi=kapi), daemon=True)
+        th.start()
+        olay["th"] = th
+
+    def on_basla():
+        ekr["b"] = aj.ekran()  # konuşma başlarken ekran
+
+    def on_erken(k, no):
+        if spek and st["spek"] is None:
+            v = (ara.metin or "").strip()
+            uy, g = ses.uyandirma_ayir(v)
+            g = g if uy else v
+            if len(g.split()) >= 2:
+                st["spek"] = g
+                olay["spek_ara"] = v
+                olay["spek_t"] = time.perf_counter()
+                gonder(g + SPEK_NOT, True)
+        if arka == "dml":
+            ev = threading.Event(); erken[no] = (ev, [None])
+            erken[no][1][0] = c.cevir(k); ev.set()
+
+    def on_bitti(k):
+        olay["karar"] = time.perf_counter()
+        e = erken.get(d.erken_gecerli) if d.erken_gecerli else None
+        if e and e[0].wait(30):
+            metin = e[1][0]
+        else:
+            metin = c.cevir(k)
+        olay["stt"] = time.perf_counter()
+        uy, g = ses.uyandirma_ayir(metin)
+        g = g if uy else metin.strip()
+        olay["gorev"] = g
+        if st["spek"]:
+            olay["degisti"] = uia.benzerlik(st["spek"], g) < 0.9
+            kopru.KESIN.write_text(json.dumps({"metin": g, "degisti": olay["degisti"]}, ensure_ascii=False), encoding="utf-8")
+            kopru.KAPI.unlink(missing_ok=True)
+        else:
+            gonder(g + SES_NOT, False)
+        bitti.set()
+
+    d = ses.Dinleyici(on_basla, lambda v: None, on_bitti, on_kare=ara.kare, on_erken=on_erken)
+    d.acik.set()
+    akis = np.concatenate([np.zeros(8000, np.float32), sesv, np.zeros(16000 * 3, np.float32)])
+    kareler = akis[: len(akis) // ses.KARE * ses.KARE].reshape(-1, ses.KARE)
+    t0 = time.perf_counter()
+    for i, k in enumerate(kareler):  # gerçek zaman
+        while time.perf_counter() < t0 + i * 0.03:
+            time.sleep(0.001)
+        d._geri(k[:, None], None, None, None)
+        if "karar" in olay:
+            break
+    bitti.wait(120)
+    son_t = time.time() + 45
+    ey = None
+    while time.time() < son_t and olay.get("th") and olay["th"].is_alive():
+        for x in list(udp.olaylar):
+            if x.get("tip") == "soru" and x.get("port") and not x.get("_cvp"):  # soruya boş cevap: görev biter
+                x["_cvp"] = True
+                socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"", ("127.0.0.1", x["port"]))
+        ey = next((x for x in udp.olaylar if x.get("tip") in EYLEM), None)
+        if ey:
+            break
+        time.sleep(0.02)
+    kopru.durdur(o.p)  # ilk eylem görüldü: gerisi ölçülmüyor, limit harcanmasın
+    if olay.get("th"):
+        olay["th"].join(30)
+    kopru.KAPI.unlink(missing_ok=True)
+    son = d.son_kare_t
+    eylem = (ey["t"] - olay["gonder_duvar"] + olay["gonder"]) if (ey and olay.get("gonder")) else None
+    return {"spek": spek, "gorev": olay.get("gorev"), "ara": olay.get("spek_ara"), "onden": bool(st["spek"]),
+            "degisti": olay.get("degisti"), "stt": olay["stt"] - son,
+            "gonder_onceki": (olay["gonder"] - son) if olay.get("gonder") else None,
+            "ilk_eylem_adi": (ey or {}).get("tip"), "son_ilk_eylem": (eylem - son) if eylem else None,
+            "log": olay.get("log", [])[:6]}
+
+
+def onden(klasor: str, arka: str = "dml", n: int = 0):
+    """Eski yol ile konuşurken önden gönderimi aynı kayıtlarda karşılaştırır (kuru mod, gerçek görev metni)."""
+    import ses
+    import claude_kopru as kopru
+    from ajan import Ajan
+    kopru.HAVUZ = 2
+    kopru.isit(True)
+    aj = Ajan(log=lambda m: None, kuru=True, api=False); aj.jpeg = True; aj.ekran()
+    c = ses.cevirici_yap(arka); c.yukle()
+    ara = ses.AraTanima(lambda m: None)
+    udp = UDPDinle()
+    veriler = [v for v in wavlar(klasor) if not (v[2] and len(_norm(v[2])) <= 2)]  # "Dur." gibi görev olmayanlar hariç
+    if n:
+        veriler = veriler[:n]
+    c.cevir(veriler[0][1])  # ısınma
+    time.sleep(12)
+    sonuc = []
+    for i, (p, sesv, ref) in enumerate(veriler):
+        for spek in ((False, True) if i % 2 == 0 else (True, False)):
+            r = _onden_kos(sesv, spek, arka, c, ara, aj, udp, kopru)
+            r["dosya"] = p.name
+            sonuc.append(r)
+            print(f"  {p.name} {'ÖNDEN' if spek else 'eski '}: söz sonu→eylem "
+                  f"{r['son_ilk_eylem'] if r['son_ilk_eylem'] is not None else float('nan'):5.2f} sn  "
+                  f"(stt {r['stt']:.2f}, gönderim {r['gonder_onceki'] or 0:+.2f}, {r['ilk_eylem_adi']})"
+                  + (f"  ara “{(r['ara'] or '')[:30]}” {'DÜZELTİLDİ' if r['degisti'] else 'aynı'}" if r["onden"] else "")
+                  + f"  “{(r['gorev'] or '')[:35]}”", flush=True)
+            time.sleep(6)
+    kopru.kapat_hepsi()
+    print(f"-- eski yol vs önden gönderim, STT={arka}")
+    rr = {}
+    for ad_, f in (("eski", lambda r: not r["spek"]), ("onden", lambda r: r["spek"] and r["onden"])):
+        rr[ad_] = ozet(f"{ad_:6} KONUŞMA SONU → İLK EYLEM", [r["son_ilk_eylem"] for r in sonuc if f(r)])
+    on = [r for r in sonuc if r["spek"]]
+    rr["onden_oran"] = sum(r["onden"] for r in on) / max(1, len(on))
+    rr["duzeltme_oran"] = sum(bool(r["degisti"]) for r in on if r["onden"]) / max(1, sum(r["onden"] for r in on))
+    print(f"önden gönderilebilen: %{100 * rr['onden_oran']:.0f}   kesin metinle düzeltilen: %{100 * rr['duzeltme_oran']:.0f}")
+    rr["ham"] = sonuc
+    kaydet(f"onden-{arka}", rr)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     k = a[0] if a else ""
@@ -464,6 +601,8 @@ if __name__ == "__main__":
         stt(a[1], a[2:] or ["cpu"])
     elif k == "uctan":
         uctan(a[1], a[2] if len(a) > 2 else "dml", int(a[3]) if len(a) > 3 else 0)
+    elif k == "onden":
+        onden(a[1], a[2] if len(a) > 2 else "dml", int(a[3]) if len(a) > 3 else 0)
     elif k == "sonlanma":
         sonlanma(a[1])
     else:
