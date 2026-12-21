@@ -90,6 +90,8 @@ class Listener:
         self._chunk_start = 0
         self.silence_frames = int(silence_s * 1000 / 30)
         self.max_frames = int(max_s * 1000 / 30)
+        self.wait_frames = int(8.0 * 1000 / 30)  # forced listening: how long to wait for speech to start
+        self._voiced = 0  # voiced frames in the current utterance
         self.noise_floor = float(_SETTINGS.get("noise_floor") or 0.004)  # noise floor, self-adjusting
         self.enabled = threading.Event()  # listening on/off
         self.forced = False  # one-shot listening started by the hotkey
@@ -129,6 +131,7 @@ class Listener:
         self._speaking = True
         self._rec = list(self._on)
         self._quiet = 0
+        self._voiced = 0
         self.early_valid = None
         self._chunk_start = 0
         if self.on_frame:
@@ -159,6 +162,8 @@ class Listener:
             if self.on_frame:
                 self.on_frame(frame)
             self._quiet = self._quiet + 1 if rms < threshold * 0.75 else 0
+            if rms > threshold:
+                self._voiced += 1
             if not self._quiet:
                 self.last_voice_t = time.perf_counter()
                 self.early_valid = None  # speech continued, early transcription is void
@@ -173,9 +178,12 @@ class Listener:
                 self._chunk_start = len(self._rec)
                 threading.Thread(target=self.on_chunk, args=(chunk,), daemon=True).start()
             too_long = len(self._rec) >= self.max_frames
-            if self._quiet >= self.silence_frames or too_long:
-                audio = (np.concatenate(self._rec[self._chunk_start:]) if self._chunk_start < len(self._rec)
-                         else np.zeros(0, dtype="float32"))
+            heard = self._voiced >= 4  # ~120 ms of real sound
+            # forced listening starts before the user speaks: wait for speech instead of ending on the first silence
+            limit = self.silence_frames if heard else (self.wait_frames if self.forced else self.silence_frames)
+            if self._quiet >= limit or too_long:
+                audio = (np.concatenate(self._rec[self._chunk_start:]) if self._chunk_start < len(self._rec) and heard
+                         else np.zeros(0, dtype="float32"))  # no speech: nothing for Whisper to hallucinate on
                 self._speaking = False
                 self.forced = False
                 self._loud = 0
@@ -405,8 +413,20 @@ def split_wake(text: str) -> tuple[bool, str]:
 HALLUCINATIONS = {"", "thank you.", "thanks for watching!", "thank you for watching.", "please subscribe."}
 
 
+def _prompt_echo(text: str) -> bool:
+    """Whisper sometimes "hears" its own example prompt on silence ("DeepDive, open Calculator" -> runs it)."""
+    import difflib
+    import uia
+    t = uia.fold(split_wake(text)[1] or text)
+    if len(t) < 4:
+        return False
+    sentences = [uia.fold(split_wake(x)[1] or x) for x in re.split(r"(?<=[.!?])\s+", stt_prompt())]
+    return any(x and (t in x or difflib.SequenceMatcher(None, t, x).ratio() > 0.85) for x in sentences)
+
+
 def is_noise(text: str) -> bool:
-    """Stock phrases Whisper invents on silence (per language: locale _words.hallucinations)."""
-    m = text.strip().lower()
-    return (m in HALLUCINATIONS or m in {h.lower() for h in i18n.words("hallucinations")}
-            or len(re.sub(r"\W", "", m)) < 2)
+    """Stock phrases Whisper invents on silence (per language: locale _words.hallucinations) or an echo of its prompt."""
+    import uia
+    m = uia.fold(text)
+    return (m in {uia.fold(h) for h in HALLUCINATIONS | set(i18n.words("hallucinations"))}
+            or len(re.sub(r"\W", "", m)) < 2 or _prompt_echo(text))

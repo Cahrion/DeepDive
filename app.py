@@ -425,6 +425,8 @@ class App:
         if self.running and not self.question_port:
             return  # while a task runs only the live transcript is searched for "stop"; spare Whisper
         d = self.listener
+        if not len(rec):  # nothing was said (forced listening timed out): do not let Whisper guess
+            return self.q.put(("voice_text", ("", forced)))
         if not self.running:
             self.m = {"speech_end": d.last_voice_t, "end_decided": d.end_t, "audio_s": len(rec) / 16000}
         self.q.put(("transcribing", None))
@@ -551,9 +553,15 @@ class App:
                 return self._spec_confirm(s, task, forced)
             self._spec_cancel(s)  # invalid/too different: the early send is dropped, the normal path follows
         if self.question_port:  # spoken answer to DeepDive's question (no need to say "DeepDive")
-            return self._answer_question(text if not voice.is_noise(text) else "")
+            if voice.is_noise(text):  # silence or a Whisper invention is not an answer: keep waiting
+                self.overlay.info(t("didnt_catch"), 2.5, O_YELLOW)
+                if self.listener:
+                    self._forced = True
+                    self.listener.listen_now()
+                return
+            return self._answer_question(text)
         if voice.is_noise(text):
-            if forced:
+            if forced and text:  # something was heard but not understood (silence stays silent)
                 self.overlay.info(t("didnt_catch"), 2.5, O_YELLOW)
             elif not self.running:
                 self.overlay.hide()
