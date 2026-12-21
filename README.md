@@ -321,7 +321,8 @@ flowchart LR
   - **GPU** (default when available): ONNX Runtime + DirectML in fp16. Whisper normally encodes a 30 s window every time
     (1.7 s); `short_encoder.py` builds a fixed **10 s** encoder (`encoder_model_fp16_1000.onnx`, 0.33 s), which brought
     a sentence down from 1.96 s to **0.56 s** at a similar error rate (29.1 % → 30.8 % WER on 18 recordings).
-    Longer utterances fall back to the full encoder.
+    Longer utterances are split at pauses into ≤ 9.5 s pieces that all use the short encoder (a 20 s utterance:
+    2.2 s instead of ~31 s with the full encoder, which does not fit next to the other models in 4 GB of GPU memory).
   - **CPU** fallback with faster-whisper (≈ 10–12 s per sentence).
 - **Language-aware** – the Whisper language token, the example prompt, hotwords and the list of stock phrases Whisper
   invents on silence all come from the locale.

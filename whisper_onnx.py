@@ -121,12 +121,35 @@ class OnnxTranscriber:
         return self.enc_full, 3000
 
     def transcribe(self, audio: np.ndarray, prev: str = "", prompt: str | None = None) -> str:
-        """DirectML + IO binding crashes when run concurrently: calls are serialized."""
+        """DirectML + IO binding crashes when run concurrently: calls are serialized.
+        Audio longer than the short window is split at pauses and every piece goes through the short encoder:
+        the full 30 s encoder does not fit next to the others in 4 GB of GPU memory and took 30-60 s per sentence."""
         if len(audio) < 16000 * 0.3:
             return ""
         self.load()
         with self._running:
-            return self._transcribe(audio, prev, prompt)
+            parts = []
+            for piece in self._split(audio):
+                text = self._transcribe(piece, " ".join(parts)[-200:] or prev, prompt)
+                if text:
+                    parts.append(text)
+            return " ".join(parts)
+
+    def _split(self, audio: np.ndarray) -> list[np.ndarray]:
+        """Pieces that fit the short window, cut at the quietest 30 ms frame in the last part of each window."""
+        if self.enc_short is None:
+            return [audio]
+        limit = int((SHORT_FRAMES / 100 - 0.5) * 16000)
+        pieces, frame = [], 480
+        while len(audio) > limit:
+            lo, hi = int(limit * 0.55) // frame, limit // frame
+            energy = [float(np.mean(audio[i * frame:(i + 1) * frame] ** 2)) for i in range(lo, hi)]
+            cut = (lo + int(np.argmin(energy))) * frame + frame // 2
+            pieces.append(audio[:cut])
+            audio = audio[cut:]
+        if len(audio) >= 16000 * 0.3:
+            pieces.append(audio)
+        return pieces
 
     def _transcribe(self, audio: np.ndarray, prev: str, prompt: str | None) -> str:
         if self.enc is None:
