@@ -1,5 +1,5 @@
-"""Screen overlay: the live DeepDive logo in voice mode, a status pill at the top, the DeepDive cursor + typing bubble,
-on-screen marks ("Click here") and the answer card. Clicks pass through; it is excluded from screenshots
+"""Screen overlay: the island at the top (voice wave, live status and steps of the task), the DeepDive cursor + typing
+bubble and on-screen marks ("Click here"). Clicks pass through; it is excluded from screenshots
 (Claude never sees its own cursor or marks)."""
 from __future__ import annotations
 
@@ -8,27 +8,22 @@ import math
 import os
 import time
 import tkinter as tk
+import tkinter.font as tkfont
 
 from PIL import Image, ImageDraw, ImageTk
 
 import i18n
+import icons
 import logo
+import theme as th
+from theme import mix
 
 try:
     ctypes.windll.shcore.SetProcessDpiAwareness(2)
 except Exception:
     pass
 
-KEY = "#010102"   # transparent color key
-PILL_BG = "#0d0e12"
-PILL_EDGE = "#2c3140"
-TEXT = "#eef0f5"
-MUTED = "#8b92a3"
-ACCENT = "#7c9cff"
-ACCENT2 = "#b48cff"
-RED = "#ff6b81"
-GREEN = "#7fd48b"
-YELLOW = "#e8b86a"
+KEY, TEXT, MUTED, RED, GREEN, YELLOW = th.KEY, th.TEXT, th.MUTED, th.RED, th.GREEN, th.YELLOW
 MARK = "#e0703f"   # mark/label color (logo orange)
 MARK_S = 25.0
 
@@ -49,11 +44,6 @@ def setup_window(w: tk.Misc, click_through: bool):
     u.SetWindowLongW(hwnd, GWL_EXSTYLE, style)
     if not PREVIEW:
         u.SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)
-
-
-def mix(a: str, b: str, t: float) -> str:
-    a, b = [tuple(int(x[i:i + 2], 16) for i in (1, 3, 5)) for x in (a, b)]
-    return "#%02x%02x%02x" % tuple(round(p + (q - p) * t) for p, q in zip(a, b))
 
 
 def rounded(c, x0, y0, x1, y1, r, **kw):
@@ -77,19 +67,23 @@ class Overlay:
         self.c.pack(fill="both", expand=True)
         setup_window(w, click_through=True)
 
-        # state
-        self.pill_mode = "hidden"  # hidden | listening | thinking | working | info
+        # the island: one shape that changes size between its states (voice, status + steps, message)
+        self.pill_mode = "hidden"  # hidden | thinking | working | info
         self.pill_text = ""
-        self.pill_w = 0.0  # animated width
-        self.pill_target = 0.0
-        self.pill_alpha = 0.0
+        self.info_color, self.info_until = MUTED, 0.0
+        self.center_mode = None   # None | "listening" | "understanding": voice wave
+        self.steps: list[dict] = []  # {text, state: run | ok | bad} of the running task
+        self.anchor = (self.sw / 2, 12)  # top center point; follows the command box
+        self.size = [60.0, 20.0]
+        self.vis = 0.0            # 0..1 appearing/disappearing
+        self.morph = None         # (w, h, done): shrinking/growing into the command box
         self.levels = [0.0] * 18
-        self.center_mode = None   # None | "listening" | "understanding": live logo in voice mode
-        self.center_text = ""
-        self.center_open = 0.0    # 0..1: capsule opening animation
         self.bars = [0.0] * 17    # smoothed wave heights, from the logo outward
         self._idle_drawn = False
-        self.info_until = 0.0
+        self.f_status = tkfont.Font(family=family, size=11)
+        self.f_step = tkfont.Font(family=family, size=10)
+        self._logo50, self._logo22 = logo.logo_image(50), logo.logo_image(22)
+        self._card_key = None
 
         self.cursor_visible = False
         self.ix, self.iy = self.sw / 2, self.sh / 2
@@ -99,29 +93,21 @@ class Overlay:
         self.bubble_until = 0.0
         self.ripples: list[tuple[float, float, float]] = []  # x, y, start
         self.marks: list[dict] = []   # highlight tool: {x, y, box, text, start, n}
-        self.answer_text = ""         # the model's last message: card at the bottom center
-        self.answer_start = self.answer_until = 0.0
+        from cards import AnswerCard  # uses this module too
+        self.card = AnswerCard(root, family)  # the model's last message
         self.t0 = time.time()
         self._tick()
 
     # ---------- called from outside ----------
     def listening(self, level: float = 0.0):
-        """Voice mode: instead of the top pill, the logo comes alive at the top center."""
+        """Voice mode: the island opens and shows the voice as a wave around the logo."""
         self.pill_mode = "hidden"
-        self.center_mode, self.center_text = "listening", i18n.t("listening")
+        self.center_mode = "listening"
         self.levels = self.levels[1:] + [level]
 
-    def understanding(self, text: str = ""):
+    def understanding(self):
         self.pill_mode = "hidden"
         self.center_mode = "understanding"
-        if text:
-            self.center_text = text
-
-    def live_text(self, text: str):
-        """Live transcript while speaking (under the logo)."""
-        if self.center_mode:
-            text = text.strip()
-            self.center_text = ("…" + text[-60:]) if len(text) > 60 else (text or i18n.t("listening"))
 
     def level(self, s: float):
         self.levels = self.levels[1:] + [s]
@@ -145,24 +131,44 @@ class Overlay:
                            "n": len(self.marks) + 1})
 
     def answer(self, text: str):
-        text = " ".join(text.replace("**", "").split())
-        if len(text) > 600:
-            text = text[:599] + "…"
-        self.answer_text = text
-        self.answer_start = time.time()
-        self.answer_until = self.answer_start + min(45.0, 7.0 + len(text) * 0.07)
+        self.card.show(text)
         for m in self.marks:  # keep the marks while the answer is being read
             m["start"] = max(m["start"], time.time() - 5)
 
+    def step(self, text: str):
+        """A new step of the running task; the previous one is finished by then."""
+        self.end_step("ok")
+        self.steps = self.steps[-3:] + [{"text": " ".join(text.split()), "state": "run"}]
+
+    def end_step(self, state: str):
+        if self.steps and self.steps[-1]["state"] == "run":
+            self.steps[-1]["state"] = state
+
     def clear(self):
-        """New task or Esc: the answer card and the marks go away."""
-        self.answer_text = ""
+        """New task or Esc: the answer card, the steps and the marks go away."""
+        self.card.close()
         self.marks = []
+        self.steps = []
 
     def hide(self):
         self.pill_mode = "hidden"
         self.center_mode = None
         self.cursor_visible = False
+
+    # the command box and the island are one shape: the box turns into the island and back
+    def from_box(self, w: float, h: float):
+        """The command box is about to disappear: start from its size, in its place."""
+        self.morph = None
+        self.size, self.vis = [float(w), float(h)], 1.0
+        self._draw_all()
+        self.w.update_idletasks()
+
+    def to_box(self, w: float, h: float, done) -> bool:
+        """Turn the island into the command box, then call done(). False if there is no island to turn."""
+        if self.vis < 0.5:
+            return False
+        self.morph = (w, h, done)
+        return True
 
     def cursor(self, x: float, y: float, bubble: str | None = None, click: bool = False):
         if not self.cursor_visible:
@@ -190,25 +196,25 @@ class Overlay:
         now = time.time()
         if self.pill_mode == "info" and now > self.info_until:
             self.pill_mode = "hidden"
-        if self.answer_text and now > self.answer_until:
-            self.answer_text = ""
         self.marks = [m for m in self.marks if now - m["start"] < MARK_S]
-        idle = (not self.center_mode and self.pill_mode == "hidden" and self.pill_alpha < 0.03
-                and not self.cursor_visible and not self.ripples and not self.answer_text and not self.marks)
+        idle = (not self.center_mode and self.pill_mode == "hidden" and self.vis < 0.03
+                and not self.cursor_visible and not self.ripples and not self.marks)
         if idle:  # when idle do not redraw the full screen: spare the system
             if not self._idle_drawn:
                 c.delete("all")
                 self._idle_drawn = True
             self.root.after(120, self._tick)
             return
+        self._draw_all()
+        self.root.after(33, self._tick)  # ~30 fps is enough
+
+    def _draw_all(self):
+        c, now, t = self.c, time.time(), time.time() - self.t0
         self._idle_drawn = False
         c.delete("all")
-        self._center(c, t)
-        self._pill(c, t)
         self._marks(c, t, now)
         self._cursor(c, t, now)
-        self._answer(c, now)
-        self.root.after(33, self._tick)  # ~30 fps is enough
+        self._island(c, t)
 
     def _marks(self, c, t, now):
         many = len(self.marks) > 1
@@ -247,136 +253,94 @@ class Overlay:
                 c.create_polygon(tip - 7, ly - 1, tip + 7, ly - 1, tip, ly + 7, fill=color, outline="")
             c.create_text(bx + w / 2, ly - h / 2, text=text, fill=mix(KEY, "#ffffff", a), font=font)
 
-    def _answer(self, c, now):
-        """The model's last message: a card at the bottom center, like subtitles."""
-        if not self.answer_text:
-            return
-        fade_in = min(1.0, (now - self.answer_start) / 0.3)
-        a = max(0.05, fade_in * min(1.0, (self.answer_until - now) / 0.8))
-        w = min(680, max(320, self.sw * 0.42))
-        font = (self.family, 13)
-        tid = c.create_text(0, 0, text=self.answer_text, width=w - 48, font=font, anchor="nw")
-        bx0, by0, bx1, by1 = c.bbox(tid)
-        c.delete(tid)
-        h = (by1 - by0) + 66
-        x0 = self.sw / 2 - w / 2
-        y1 = self.sh - 96 + (1 - fade_in) * 14  # slides up while fading in
-        y0 = y1 - h
-        bg = mix(KEY, PILL_BG, min(1, a * 1.1))
-        rounded(c, x0 - 1, y0 - 1, x0 + w + 1, y1 + 1, 19, fill="", outline=mix(KEY, PILL_EDGE, a), width=1)
-        rounded(c, x0, y0, x0 + w, y1, 18, fill=bg, outline="")
-        if not hasattr(self, "_answer_logo"):
-            self._answer_logo = logo.logo_image(20)
-        c.create_image(x0 + 34, y0 + 24, image=self._answer_logo)
-        c.create_text(x0 + 50, y0 + 24, text="DeepDive", anchor="w", fill=mix(KEY, MARK, a),
-                      font=(self.family, 10, "bold"))
-        # remaining-time line
-        frac = max(0.0, (self.answer_until - now) / max(1e-3, self.answer_until - self.answer_start))
-        c.create_line(x0 + 24, y1 - 8, x0 + 24 + (w - 48) * frac, y1 - 8, fill=mix(KEY, PILL_EDGE, a), width=2,
-                      capstyle="round")
-        c.create_text(x0 + 24, y0 + 44, text=self.answer_text, width=w - 48, anchor="nw",
-                      fill=mix(KEY, TEXT, a), font=font)
+    def _target(self) -> tuple[float, float]:
+        if self.morph:
+            return self.morph[:2]
+        if self.center_mode:
+            return 380, 104
+        w = self.f_status.measure(self.pill_text) + 74
+        if self.pill_mode == "info" or not self.steps:
+            return min(640, max(180, w)), 46
+        w = max([w] + [self.f_step.measure(s["text"]) + 74 for s in self.steps])
+        return min(560, max(300, w)), 46 + 24 * len(self.steps) + 10
 
-    def _center(self, c, t):
-        """Voice mode: one capsule at the top center. The logo floats in the middle and the user's voice runs outward
-        from it as a mirrored wave; while understanding, a light sweeps through the bars instead."""
-        if not self.center_mode:
-            self.center_open = 0.0
+    def _island(self, c, t):
+        shown = bool(self.center_mode or self.pill_mode != "hidden" or self.morph)
+        if not shown and self.vis < 0.03:
+            self.vis = 0.0
             return
-        self.center_open += (1.0 - self.center_open) * 0.25
-        listening = self.center_mode == "listening"
-        n = len(self.bars)
-        recent = self.levels[::-1]  # newest first: sound leaves the logo and travels outward
-        for i in range(n):
-            if listening:
-                idle = 0.07 + 0.05 * math.sin(t * 2.6 - i * 0.55)  # quiet: slow breathing, so it never looks frozen
-                texture = 0.72 + 0.28 * math.sin(i * 2.4 + t * 7)  # neighbours differ, so loud speech is not a solid block
-                goal = max(idle, recent[min(i, len(recent) - 1)] * (1 - 0.6 * i / n) * texture)
-            else:
-                goal = 0.10 + 0.32 * max(0.0, math.sin(t * 5.5 - i * 0.6)) ** 3
-            self.bars[i] += (goal - self.bars[i]) * (0.55 if goal > self.bars[i] else 0.18)  # fast up, soft down
-        loud = max(self.bars[:4])
-        self._voice_photo = ImageTk.PhotoImage(self._voice_image(listening, loud))
-        cx, top = self.sw / 2, 12
-        c.create_image(cx, top, image=self._voice_photo, anchor="n")
-        if not hasattr(self, "_logo_img"):
-            self._logo_img = logo.logo_image(50)
-        c.create_image(cx, top + 41 + 2.5 * math.sin(t * 1.8) - 3 * loud, image=self._logo_img)
-        if self.center_open > 0.8:
-            c.create_text(cx, top + 85, text=i18n.t("listening" if listening else "understanding"),  # speech is not shown
-                          fill=MUTED, font=(self.family, 10))
-
-    def _voice_image(self, listening: bool, loud: float):
-        """Capsule + bars, drawn at 2x and scaled down because Tk's own shapes have jagged edges."""
-        k, W, H = 2, 380, 104
-        w = (110 + (W - 6 - 110) * self.center_open) * k
-        im = Image.new("RGB", (W * k, H * k), KEY)
-        d = ImageDraw.Draw(im)
-        x0 = W * k / 2 - w / 2
-        edge = mix(PILL_EDGE, MARK, min(1.0, 0.25 + loud) if listening else 0.25)
-        d.rounded_rectangle((x0, 2 * k, x0 + w, (H - 2) * k), 34 * k, fill=PILL_BG, outline=edge, width=3)
-        cx, cy, n = W * k / 2, 41 * k, len(self.bars)
-        for i, v in enumerate(self.bars):
-            off = (38 + i * 8) * k
-            if off > w / 2 - 14 * k:
-                break
-            half = (2 + v * 25) * k
-            color = mix(mix("#ffc08f", MARK, i / n), PILL_BG, 0.65 * (i / n) ** 1.5)  # fades toward the ends
-            if not listening:
-                color = mix(color, PILL_BG, 0.55 * (1 - min(1.0, v / 0.4)))
-            for x in (cx - off, cx + off):
-                d.rounded_rectangle((x - 2 * k, cy - half, x + 2 * k, cy + half), 2 * k, fill=color)
-        return im.reduce(k)
-
-    def _pill(self, c, t):
-        visible = self.pill_mode != "hidden"
-        self.pill_alpha += ((1.0 if visible else 0.0) - self.pill_alpha) * 0.2
-        if self.pill_alpha < 0.03:
-            self.pill_w = 0
-            return
-        font = (self.family, 11)
-        text_w = len(self.pill_text) * 7.4
-        extra = {"listening": 150, "thinking": 60, "working": 46, "info": 40}.get(self.pill_mode, 40)
-        self.pill_target = min(680, max(170, text_w + extra))
-        self.pill_w += (self.pill_target - self.pill_w) * 0.22
-        g, y0, h = self.pill_w, 62, 42
-        x0 = self.sw / 2 - g / 2
-        a = self.pill_alpha
-        bg = mix(KEY, PILL_BG, min(1, a * 1.1))
-        # outer glow
-        color = {"listening": RED, "thinking": ACCENT2, "working": ACCENT, "info": MUTED}.get(self.pill_mode, MUTED)
-        if self.pill_mode == "info":
-            color = getattr(self, "info_color", MUTED)
-        pulse = 0.5 + 0.5 * math.sin(t * 4)
-        rounded(c, x0 - 2, y0 - 2, x0 + g + 2, y0 + h + 2, 22,
-                fill="", outline=mix(PILL_EDGE, color, 0.35 + 0.4 * pulse * a), width=2)
-        rounded(c, x0, y0, x0 + g, y0 + h, 21, fill=bg, outline="")
-        cx, cy = x0 + 22, y0 + h / 2
-        text_x = cx + 16
-        if self.pill_mode == "listening":
-            # live sound wave
-            r = 6 + 3 * self.levels[-1]
-            c.create_oval(cx - r, cy - r, cx + r, cy + r, fill=RED, outline="")
-            bx = cx + 18
-            for i, s in enumerate(self.levels):
-                hh = 3 + s * 24 * (0.6 + 0.4 * math.sin(t * 9 + i))
-                c.create_line(bx + i * 6, cy - hh / 2, bx + i * 6, cy + hh / 2,
-                              fill=mix(RED, TEXT, i / len(self.levels) * 0.5), width=3, capstyle="round")
-            text_x = bx + len(self.levels) * 6 + 10
-        elif self.pill_mode == "thinking":
-            for i in range(3):
-                d = 0.5 + 0.5 * math.sin(t * 6 - i * 0.9)
-                c.create_oval(cx - 8 + i * 9 - 3, cy - 3 - d * 3, cx - 8 + i * 9 + 3, cy + 3 - d * 3,
-                              fill=mix(PILL_BG, ACCENT2, 0.4 + 0.6 * d), outline="")
-            text_x = cx + 24
-        elif self.pill_mode == "working":
-            a0 = (t * 360) % 360
-            c.create_arc(cx - 8, cy - 8, cx + 8, cy + 8, start=a0, extent=270, style="arc", outline=ACCENT, width=2)
+        if shown:
+            tw, th_ = self._target()
+            if self.vis < 0.03:
+                self.size = [tw * 0.55, th_ * 0.6]  # opens from the middle
+            self.size[0] += (tw - self.size[0]) * 0.32
+            self.size[1] += (th_ - self.size[1]) * 0.32
+            self.vis += (1 - self.vis) * 0.35
+            if self.morph and abs(tw - self.size[0]) < 8 and abs(th_ - self.size[1]) < 4:
+                done, self.morph = self.morph[2], None
+                self.hide()
+                self.vis = 0.0
+                return done()
         else:
-            c.create_oval(cx - 4, cy - 4, cx + 4, cy + 4, fill=color, outline="")
-        limit = int((x0 + g - 18 - text_x) / 7.2)
-        text = self.pill_text if len(self.pill_text) <= limit else self.pill_text[:max(0, limit - 1)] + "…"
-        c.create_text(text_x, cy, text=text, anchor="w", fill=mix(PILL_BG, TEXT, a), font=font)
+            self.vis *= 0.55
+            self.size[0] *= 0.86
+            self.size[1] *= 0.9
+        w, h = self.size
+        cx, top = self.anchor
+        loud = 0.0
+        if self.center_mode:
+            th.move_bars(self.bars, self.levels, self.center_mode == "listening", t)
+            loud = max(self.bars[:4]) if self.center_mode == "listening" else 0.2
+        edge = {"thinking": th.ACCENT, "working": th.ACCENT, "info": self.info_color}.get(self.pill_mode, th.ACCENT)
+        edge = mix(th.EDGE, edge, round(min(1.0, 0.25 + loud), 1) if self.center_mode else 0.45)
+        key = (round(w), round(h), edge)
+        if key != self._card_key:
+            self._card_key = key
+            self._card = ImageTk.PhotoImage(th.card(w, h, 27, th.SURFACE, edge, KEY, 1.3))
+        c.create_image(cx, top, image=self._card, anchor="n")
+        if not shown or self.morph or self.vis < 0.55:
+            return
+        if self.center_mode:
+            ww = int(min(360, w - 24))
+            if h > 80 and ww > 100:
+                self._wave = ImageTk.PhotoImage(th.wave(self.bars, self.center_mode == "listening", ww, 58))
+                c.create_image(cx, top + 41, image=self._wave)
+            c.create_image(cx, top + 41 + 2.5 * math.sin(t * 1.8) - 3 * loud, image=self._logo50)
+            if h > 96:
+                c.create_text(cx, top + 85, text=i18n.t(self.center_mode), fill=MUTED, font=self.f_step)  # speech is not shown
+            return
+        x0, y = cx - w / 2, top + 23
+        if self.pill_mode == "info":
+            c.create_image(x0 + 26, y, image=self._dot(self.info_color))
+        else:
+            c.create_image(x0 + 27, y + 1.5 * math.sin(t * 3), image=self._logo22)
+        c.create_text(x0 + 48, y, text=th.fit(self.f_status, self.pill_text, w - 48 - 24), anchor="w", fill=TEXT,
+                      font=self.f_status)
+        if self.pill_mode == "info":
+            return
+        for i, s in enumerate(self.steps):
+            y = top + 52 + 24 * i
+            if y + 14 > top + h:  # still growing
+                break
+            if s["state"] == "run":
+                self._spin = ImageTk.PhotoImage(self._spinner(t))
+                c.create_image(x0 + 27, y, image=self._spin)
+            else:
+                c.create_image(x0 + 27, y, image=icons.image(*(("check", 14, GREEN) if s["state"] == "ok" else ("close", 14, RED))))
+            c.create_text(x0 + 48, y, text=th.fit(self.f_step, s["text"], w - 48 - 24), anchor="w",
+                          fill=TEXT if s["state"] == "run" else MUTED, font=self.f_step)
+
+    def _dot(self, color):
+        return icons.image("dot", 18, color)
+
+    @staticmethod
+    def _spinner(t):
+        im = Image.new("RGB", (64, 64), th.SURFACE)
+        d = ImageDraw.Draw(im)
+        d.arc((8, 8, 56, 56), 0, 360, fill=th.RAISED, width=8)
+        a = (t * 380) % 360
+        d.arc((8, 8, 56, 56), a, a + 100, fill=th.ACCENT, width=8)
+        return im.reduce(4)
 
     def _cursor(self, c, t, now):
         if not self.cursor_visible:
@@ -406,7 +370,7 @@ class Overlay:
             bx, by = lx, ly + 26
             if bx + w > self.sw - 10:
                 bx = self.sw - 10 - w
-            rounded(c, bx, by, bx + w, by + 32, 12, fill=PILL_BG, outline=PILL_EDGE, width=1)
+            rounded(c, bx, by, bx + w, by + 32, 12, fill=th.SURFACE, outline=th.EDGE, width=1)
             c.create_text(bx + 12, by + 16, text=text, anchor="w", fill=TEXT, font=(self.family, 11))
         elif self.bubble_target and now >= self.bubble_until:
             self.bubble_target = ""

@@ -32,7 +32,7 @@ agent.screen()  # make the scale ready
 uia.preload()  # Start menu app list
 
 _udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-OVERLAY_PORT = 47711
+OVERLAY_PORT = int(os.environ.get("DEEPDIVE_PORT", "47711"))
 _last_approval = [0.0]
 APPROVAL_VALID_S = 30  # after request_approval, a risky button may be clicked within this time
 
@@ -306,7 +306,9 @@ def request_approval(description: str) -> str:
     else:
         to_overlay(type="approval", text=description)
         r = subprocess.run([sys.executable, str(ROOT / "countdown.py"), description, "5"])
-        ok = r.returncode == 0 and not STOP.exists()
+        # 0: the countdown ran out, 10: "Approve" clicked, anything else (cancel, error): no
+        ok = r.returncode in (0, 10) and not STOP.exists()
+        to_overlay(type="approval_done", ok=ok, clicked=r.returncode != 0)
     _log(approval=description, result=ok)
     if ok:
         _last_approval[0] = _t.time()

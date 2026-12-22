@@ -52,6 +52,21 @@ def _draw(name: str, size: int, color: str) -> Image.Image:
         d.ellipse([B / 2 - r, B / 2 - r, B / 2 + r, B / 2 + r], outline=c, width=w)
         d.ellipse([B / 2 - r * 0.42, B / 2 - r, B / 2 + r * 0.42, B / 2 + r], outline=c, width=w)
         line((B / 2 - r, B / 2), (B / 2 + r, B / 2))
+    elif name == "check":
+        line((B * 0.20, B * 0.52), (B * 0.42, B * 0.73))
+        line((B * 0.42, B * 0.73), (B * 0.80, B * 0.28))
+    elif name == "copy":
+        d.rounded_rectangle([B * 0.36, B * 0.36, B * 0.86, B * 0.86], radius=B * 0.1, outline=c, width=w)
+        line((B * 0.18, B * 0.60), (B * 0.18, B * 0.22))
+        line((B * 0.20, B * 0.18), (B * 0.60, B * 0.18))
+    elif name == "clock":
+        d.ellipse([B * 0.14, B * 0.14, B * 0.86, B * 0.86], outline=c, width=w)
+        line((B / 2, B / 2), (B / 2, B * 0.30))
+        line((B / 2, B / 2), (B * 0.64, B * 0.58))
+    elif name == "spark":  # suggestion
+        q = B / 2
+        d.polygon([(q, B * 0.08), (B * 0.60, B * 0.40), (B * 0.92, q), (B * 0.60, B * 0.60), (q, B * 0.92),
+                   (B * 0.40, B * 0.60), (B * 0.08, q), (B * 0.40, B * 0.40)], fill=c)
     return im.resize((size, size), Image.LANCZOS)
 
 

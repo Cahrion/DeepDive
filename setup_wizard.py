@@ -1,16 +1,23 @@
-"""First-run setup: language, connection (Anthropic API key or Claude Code login) and optional voice calibration.
+"""First-run setup in three steps: language + connection (Anthropic API key or Claude Code login), optional voice
+calibration, and a last page with the basics and the desktop shortcut.
 Opens when settings.json does not exist (or with --setup). The result is written to settings.json."""
 from __future__ import annotations
 
 import re
 import threading
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
+from PIL import ImageTk
+
 import claude_bridge as bridge
 import i18n
+import icons
 import settings
+import shortcut
+import theme as th
 
 try:
     import voice
@@ -18,8 +25,9 @@ except Exception:  # without the voice packages the voice step is skipped
     voice = None
 
 t = i18n.t
-BG, BOX, TEXT, MUTED, GREEN, RED, ACCENT = "#131316", "#202025", "#ededf0", "#8a8a94", "#7fd48b", "#ff7a8a", "#e0703f"
-BOX_LIGHT = "#2a2a30"
+BG, BOX, TEXT, MUTED, GREEN, RED, ACCENT = th.BG, th.SURFACE, th.TEXT, th.MUTED, th.GREEN, th.RED, th.ACCENT
+BOX_LIGHT = th.EDGE
+WIDTH = 624  # inside the margins
 INSTALL_COMMAND = "irm https://claude.ai/install.ps1 | iex"
 
 
@@ -40,15 +48,17 @@ class Wizard:
         self.ok = False
         self.result: dict = {"voice": voice is not None}
         r = self.r = tk.Tk()
-        r.geometry("660x540+300+160")
+        r.withdraw()  # shown once the title bar has its color: Windows 10 does not repaint it afterwards
+        r.geometry(f"680x640+{r.winfo_screenwidth() // 2 - 340}+{max(20, r.winfo_screenheight() // 2 - 340)}")
         r.configure(bg=BG)
         r.resizable(False, False)
         try:
             r.iconbitmap(str(Path(__file__).parent / "deepdive.ico"))
         except Exception:
             pass
+        th.dark_titlebar(r)
         self.F = ("Segoe UI", 11)
-        self.FB = ("Segoe UI Semibold", 17)
+        self.FB = ("Segoe UI Semibold", 18)
         st = ttk.Style(r)
         st.theme_use("clam")
         st.configure("Dark.TCombobox", fieldbackground=BOX, background=BOX, foreground=TEXT, arrowcolor=TEXT,
@@ -65,6 +75,8 @@ class Wizard:
         if not settings.read().get("language"):
             i18n.set_language(i18n.system_language())
         self._connection_page()
+        r.deiconify()
+        r.focus_force()
 
     # ---------- helpers ----------
     def _clear(self):
@@ -77,15 +89,69 @@ class Wizard:
         l.pack(fill="x", **k)
         return l
 
+    def _header(self, step: int, title: str):
+        """Logo + title on the left, the three steps on the right."""
+        self._clear()
+        self.r.title(f"DeepDive · {t('setup')}")
+        names = [t("step_connect"), t("step_voice"), t("step_ready")]
+        row = tk.Frame(self.page, bg=BG)
+        row.pack(fill="x", pady=(0, 18))
+        for i, name in enumerate(names, 1):
+            if i > 1:
+                tk.Frame(row, bg=ACCENT if i <= step else BOX_LIGHT, height=2).pack(side="left", fill="x", expand=True, padx=10)
+            color = ACCENT if i <= step else th.RAISED
+            im = ImageTk.PhotoImage(th.card(26, 26, 13, color, color, BG))
+            l = tk.Label(row, image=im, bg=BG, bd=0, compound="center", font=("Segoe UI Semibold", 10),
+                         text="✓" if i < step else str(i), fg="#ffffff" if i <= step else MUTED)
+            l.im = im
+            l.pack(side="left")
+            tk.Label(row, text=name, bg=BG, fg=TEXT if i == step else MUTED,
+                     font=("Segoe UI Semibold" if i == step else "Segoe UI", 10)).pack(side="left", padx=(8, 0))
+        head = tk.Frame(self.page, bg=BG)
+        head.pack(fill="x", pady=(0, 6))
+        try:
+            import logo
+            self._logo = logo.logo_image(44)
+            tk.Label(head, image=self._logo, bg=BG).pack(side="left", padx=(0, 12))
+        except Exception:
+            pass
+        tk.Label(head, text=title, fg=TEXT, bg=BG, font=self.FB).pack(side="left")
+        return head
+
+    def _card(self, title: str, note: str, build=None, choice: str | None = None) -> tk.Canvas:
+        """A rounded card; with `choice` it is a selectable option (click anywhere on it)."""
+        c = tk.Canvas(self.page, bg=BG, width=WIDTH, highlightthickness=0, bd=0, cursor="hand2" if choice else "")
+        x = 54 if choice else 22
+        a = c.create_text(x, 16, text=title, anchor="nw", width=WIDTH - x - 20, fill=TEXT, font=("Segoe UI Semibold", 11))
+        b = c.create_text(x, c.bbox(a)[3] + 3, text=note, anchor="nw", width=WIDTH - x - 20, fill=MUTED, font=("Segoe UI", 9))
+        y = c.bbox(b)[3] + 12
+        if build:
+            f = tk.Frame(c, bg=BOX)
+            build(f)
+            c.create_window(x, y, window=f, anchor="nw", width=WIDTH - x - 22)
+            f.update_idletasks()
+            y += f.winfo_reqheight() + 14
+        else:
+            y += 4
+        c.config(height=y)
+
+        def look(on: bool):
+            c.im = ImageTk.PhotoImage(th.card(WIDTH, y, 16, BOX, ACCENT if on else BOX_LIGHT, BG, 1.8 if on else 1))
+            c.delete("look")
+            c.create_image(0, 0, image=c.im, anchor="nw", tags="look")
+            if choice:
+                c.r = ImageTk.PhotoImage(th.card(20, 20, 10, BOX, ACCENT if on else MUTED, BOX, 6 if on else 1.6))
+                c.create_image(30, 27, image=c.r, tags="look")
+            c.tag_lower("look")
+        c.look = look
+        look(False)
+        if choice:
+            c.bind("<Button-1>", lambda e: self.choice.set(choice))
+        c.pack(fill="x", pady=(0, 12))
+        return c
+
     def _button(self, parent, text, cmd, main=False):
-        b = tk.Button(parent, text=text, command=cmd, font=("Segoe UI Semibold", 10), relief="flat", bd=0,
-                      cursor="hand2", bg=ACCENT if main else BOX, fg="#ffffff" if main else TEXT,
-                      activebackground="#f08550" if main else BOX_LIGHT, activeforeground="#ffffff" if main else TEXT,
-                      disabledforeground=MUTED, padx=18, pady=7)
-        normal = b.cget("bg")
-        b.bind("<Enter>", lambda e: b.config(bg="#f08550" if main else BOX_LIGHT))
-        b.bind("<Leave>", lambda e: b.config(bg=normal))
-        return b
+        return th.Button(parent, text, cmd, "main" if main else "plain")
 
     def _later(self, fn):  # safe hop from a worker thread to Tk
         self.r.after(0, fn)
@@ -115,43 +181,42 @@ class Wizard:
             tk.Label(row, text=t("interface_english"), fg=MUTED, bg=BG, font=("Segoe UI", 9)).pack(side="left")
 
     def _connection_page(self):
-        self._clear()
-        self.r.title(f"DeepDive · {t('setup')}")
-        head = tk.Frame(self.page, bg=BG)
-        head.pack(fill="x", pady=(0, 8))
-        try:
-            import logo
-            self._logo = logo.logo_image(48)
-            tk.Label(head, image=self._logo, bg=BG).pack(side="left", padx=(0, 12))
-        except Exception:
-            pass
-        tk.Label(head, text=t("welcome"), fg=TEXT, bg=BG, font=("Segoe UI Semibold", 18)).pack(side="left")
+        self._header(1, t("welcome"))
         self._language_row()
-        self._label(t("setup_intro"), MUTED, pady=(0, 12))
-        self.choice = tk.StringVar(value="api")
-        common = dict(variable=self.choice, bg=BG, fg=TEXT, selectcolor=BOX, activebackground=BG,
-                      activeforeground=TEXT, font=("Segoe UI", 11, "bold"), anchor="w")
-        tk.Radiobutton(self.page, text=t("api_key_option"), value="api", **common).pack(fill="x")
-        self.key = tk.Entry(self.page, show="•", font=self.F, bg=BOX, fg=TEXT, insertbackground=ACCENT, relief="flat",
-                            highlightthickness=1, highlightbackground=BOX_LIGHT, highlightcolor=ACCENT)
-        self.key.pack(fill="x", padx=(26, 0), pady=6, ipady=7)
-        self.key.bind("<FocusIn>", lambda e: self.choice.set("api"))
-        self._label(t("api_key_note"), MUTED, font=("Segoe UI", 9), padx=(26, 0), pady=(0, 12))
-        tk.Radiobutton(self.page, text=t("subscription_option"), value="subscription", **common).pack(fill="x")
-        self._label(t("subscription_note"), MUTED, font=("Segoe UI", 9), padx=(26, 0))
-        row = tk.Frame(self.page, bg=BG)
-        row.pack(fill="x", padx=(26, 0), pady=(4, 0))
-        self.login_b = self._button(row, t("login_button"), self._open_login)
-        self.login_b.pack(side="left")
-        self.login_label = tk.Label(row, text=t("checking_login"), fg=MUTED, bg=BG, font=("Segoe UI", 9))
-        self.login_label.pack(side="left", padx=12)
-        self.status = self._label("", MUTED, pady=(14, 0))
+        self._label(t("setup_intro"), MUTED, font=("Segoe UI", 10), pady=(0, 14))
+        self.choice = tk.StringVar(self.r, value="api")
+
+        def key_field(f):
+            edge = tk.Frame(f, bg=BOX_LIGHT)
+            edge.pack(fill="x")
+            self.key = tk.Entry(edge, show="•", font=self.F, bg=BG, fg=TEXT, insertbackground=ACCENT, relief="flat",
+                                highlightthickness=0)
+            self.key.pack(fill="x", padx=1, pady=1, ipady=8, ipadx=6)
+            self.key.bind("<FocusIn>", lambda e: (self.choice.set("api"), edge.config(bg=ACCENT)))
+            self.key.bind("<FocusOut>", lambda e: edge.config(bg=BOX_LIGHT))
+
+        def login_row(f):
+            self.login_b = self._button(f, t("login_button"), self._open_login)
+            self.login_b.pack(side="left")
+            self.login_label = tk.Label(f, text=t("checking_login"), fg=MUTED, bg=BOX, font=("Segoe UI", 9),
+                                        wraplength=280, justify="left")
+            self.login_label.pack(side="left", padx=12)
+
+        cards = {"api": self._card(t("api_key_option"), t("api_key_note"), key_field, "api"),
+                 "subscription": self._card(t("subscription_option"), t("subscription_note"), login_row, "subscription")}
+
+        def chosen(*_):
+            for name, c in cards.items():
+                if c.winfo_exists():
+                    c.look(self.choice.get() == name)
+        self.choice.trace_add("write", chosen)
+        chosen()
+        self.status = self._label("", MUTED, font=("Segoe UI", 10))
         self._check_login(lambda d: d.get("loggedIn") and not self.key.get() and self.choice.set("subscription"))
         bottom = tk.Frame(self.page, bg=BG)
         bottom.pack(side="bottom", fill="x")
         self.next_b = self._button(bottom, t("continue"), self._try_connection, main=True)
         self.next_b.pack(side="right")
-        self.key.focus_set()
         self.r.bind("<Return>", lambda e: self._try_connection())
 
     # ---------- Claude Code login (claude auth login / status) ----------
@@ -175,7 +240,7 @@ class Wizard:
             text, color = self._login_text(d)
             self.login_label.config(text=text, fg=color)
             if d.get("loggedIn") and getattr(self, "login_b", None):
-                self.login_b.config(text=t("login_other"))
+                self.login_b.set(text=t("login_other"))
         if then:
             then(d)
 
@@ -187,7 +252,7 @@ class Wizard:
             p = bridge.start_login()
         except Exception as e:
             return self.status.config(text=f"{t('login_start_failed')}: {e}", fg=RED)
-        self.login_b.config(state="disabled")
+        self.login_b.set(enabled=False)
         self.status.config(text=t("login_opened"), fg=MUTED)
 
         def wait():
@@ -200,7 +265,7 @@ class Wizard:
         threading.Thread(target=wait, daemon=True).start()
 
     def _login_done(self, d):
-        self.login_b.config(state="normal")
+        self.login_b.set(enabled=True)
         self._show_login(d)
         if d.get("loggedIn"):
             self.status.config(text=t("ready_continue"), fg=GREEN)
@@ -224,7 +289,7 @@ class Wizard:
         k = self.key.get().strip()
         if not k.startswith("sk-"):
             return self.status.config(text=t("paste_key"), fg=RED)
-        self.next_b.config(state="disabled")
+        self.next_b.set(enabled=False)
         self.status.config(text=t("testing_key"), fg=MUTED)
 
         def test():
@@ -239,7 +304,7 @@ class Wizard:
         threading.Thread(target=test, daemon=True).start()
 
     def _key_result(self, k, err):
-        self.next_b.config(state="normal")
+        self.next_b.set(enabled=True)
         if err:
             return self.status.config(text=f"{t('key_failed')}: {err}", fg=RED)
         self.result.update(connection="api", api_key=settings.encrypt(k))
@@ -247,50 +312,98 @@ class Wizard:
 
     # ---------- 2. voice ----------
     def _voice_page(self):
-        self._clear()
         self.r.unbind("<Return>")
-        self._label(t("voice_commands"), font=self.FB, pady=(0, 6))
+        self._header(2, t("voice_commands"))
         if voice is None:
             self._label(t("voice_unavailable"), MUTED)
             self.result["voice"] = False
             return self._bottom_buttons(record=False)
-        self.voice_on = tk.BooleanVar(value=True)
-        tk.Checkbutton(self.page, text=t("listen_option"), variable=self.voice_on,
-                       bg=BG, fg=TEXT, selectcolor=BOX, activebackground=BG, activeforeground=TEXT,
-                       font=("Segoe UI", 11, "bold"), anchor="w").pack(fill="x")
-        self._label(t("voice_privacy"), MUTED, font=("Segoe UI", 9), padx=(26, 0), pady=(0, 16))
-        self._label(t("calibrate_title"), font=("Segoe UI", 12, "bold"))
-        self._label(t("calibrate_note"), MUTED)
-        self.sentence = self._label("", TEXT, font=("Segoe UI", 17, "bold"), pady=(16, 4))
-        self.status = self._label("", MUTED)
+        self.voice_on = tk.BooleanVar(self.r, value=True)
+        self._switch(self.page, t("listen_option"), self.voice_on).pack(fill="x", pady=(8, 0))
+        self._label(t("voice_privacy"), MUTED, font=("Segoe UI", 9), padx=(54, 0), pady=(0, 16))
+
+        def body(f):  # sentence to read + the live voice wave
+            self.sentence = tk.Label(f, text="", bg=BOX, fg=TEXT, font=("Segoe UI Semibold", 16), wraplength=WIDTH - 60,
+                                     justify="left", anchor="w")
+            self.sentence.pack(fill="x", pady=(2, 2))
+            self.status = tk.Label(f, text="", bg=BOX, fg=MUTED, font=("Segoe UI", 10), wraplength=WIDTH - 60,
+                                   justify="left", anchor="nw", height=6)
+            self.wave = tk.Label(f, bg=BOX, bd=0)
+            self.wave_blank = ImageTk.PhotoImage(th.card(WIDTH - 60, 64, 0, BOX, BOX, BOX))
+            self.wave.config(image=self.wave_blank)
+            self.wave.pack(fill="x")
+            self.status.pack(fill="x")
+        self._card(t("calibrate_title"), t("calibrate_note"), body)
         self._bottom_buttons(record=True)
+
+    def _switch(self, parent, text: str, var: tk.BooleanVar) -> tk.Frame:
+        """On/off switch with a label; click or Space toggles it."""
+        f = tk.Frame(parent, bg=BG, cursor="hand2")
+        s = tk.Label(f, bg=BG, bd=0, takefocus=1)
+        s.pack(side="left", padx=(0, 12))
+        l = tk.Label(f, text=text, bg=BG, fg=TEXT, font=("Segoe UI Semibold", 11), wraplength=WIDTH - 70, justify="left")
+        l.pack(side="left")
+
+        def look(*_):
+            if not s.winfo_exists():
+                return
+            on = var.get()
+            im = th.card(42, 24, 12, ACCENT if on else th.HOVER, TEXT if s.focus_displayof() is s else (ACCENT if on else th.HOVER), BG, 1.5)
+            im.paste(th.card(16, 16, 8, "#ffffff", "#ffffff", ACCENT if on else th.HOVER), (22 if on else 4, 4))
+            s.im = ImageTk.PhotoImage(im)
+            s.config(image=s.im)
+        var.trace_add("write", look)
+        for w in (f, s, l):
+            w.bind("<Button-1>", lambda e: var.set(not var.get()))
+        s.bind("<space>", lambda e: var.set(not var.get()))
+        s.bind("<FocusIn>", look)
+        s.bind("<FocusOut>", look)
+        look()
+        return f
 
     def _bottom_buttons(self, record: bool):
         bottom = tk.Frame(self.page, bg=BG)
         bottom.pack(side="bottom", fill="x")
-        self.finish_b = self._button(bottom, t("finish"), self._finish, main=not record)
+        self.finish_b = self._button(bottom, t("skip") if record else t("continue"), self._ready_page, main=not record)
         self.finish_b.pack(side="right")
         if record:
             self.record_b = self._button(bottom, t("record_voice"), self._start_recording, main=True)
             self.record_b.pack(side="right", padx=8)
 
+    def _animate(self):
+        """Voice wave while the sentences are read."""
+        if not self.recording or not self.wave.winfo_exists():
+            return
+        listening = self.listener.enabled.is_set()
+        th.move_bars(self.bars, self.levels, listening, time.time() - self._t0)
+        self._wave_im = ImageTk.PhotoImage(th.wave(self.bars, listening, WIDTH - 60, 64, BOX, gap=0))
+        self.wave.config(image=self._wave_im)
+        self.r.after(33, self._animate)
+
+    def _level(self, v: float):
+        self.levels = self.levels[1:] + [v]
+
     def _start_recording(self):
-        self.record_b.config(state="disabled")
-        self.finish_b.config(text=t("skip"))
+        self.record_b.set(enabled=False)
         self.recordings: list = []
+        self.bars, self.levels, self._t0, self.recording = [0.0] * 34, [0.0] * 34, time.time(), False
         self.sentences = _sentences()
         self.transcriber = voice.make_transcriber()
         self.transcriber.load_in_background()  # load the model while recording
         try:
-            self.listener = voice.Listener(on_start=lambda: self._later(lambda: self.status.config(text=t("recording"), fg=RED)),
-                                           on_level=lambda v: None, on_done=self._sentence_done, silence_s=0.9)
+            self.listener = voice.Listener(on_start=lambda: self._later(lambda: self.status.winfo_exists() and self.status.config(text=t("recording"), fg=RED)),
+                                           on_level=self._level, on_done=self._sentence_done, silence_s=0.9)
             self.listener.start()
         except Exception as e:
             self.status.config(text=f"{t('mic_failed')}: {e}", fg=RED)
             return
+        self.recording = True
+        self._animate()
         self._next()
 
     def _next(self):
+        if not self.sentence.winfo_exists():  # skipped meanwhile
+            return
         n = len(self.recordings)
         if n >= len(self.sentences):
             self.listener.enabled.clear()
@@ -328,17 +441,53 @@ class Wizard:
         self._later(lambda: self._recording_result(heard, extras))
 
     def _recording_result(self, heard, extras):
+        if not self.sentence.winfo_exists():  # skipped meanwhile
+            return
+        self.recording = False
+        self.wave.config(image=self.wave_blank)
         self.sentence.config(text=t("ok_check"), fg=GREEN)
         lines = "\n".join(f"• {d}" for d in heard) or t("nothing_heard")
         note = ("\n" + t("learned_wake", words=", ".join(extras))) if extras else ("\n" + t("wake_ok"))
         self.status.config(text=f"{t('what_i_heard')}:\n{lines}{note}", fg=MUTED)
-        self.finish_b.config(text=t("finish"), bg=ACCENT, fg=BG)
+        self.record_b.pack_forget()
+        self.finish_b.set(text=t("continue"), kind="main")
 
-    def _finish(self):
+    # ---------- 3. ready ----------
+    def _ready_page(self):
+        self.recording = False
         if getattr(self, "listener", None):
             self.listener.close()
         if voice is not None and hasattr(self, "voice_on"):
             self.result["voice"] = bool(self.voice_on.get())
+        self._header(3, t("all_set"))
+        c = tk.Frame(self.page, bg=BG)
+        c.pack(fill="x", pady=(14, 18))
+        for icon, text in (("mic", t("tip_say")), ("list", t("tip_box")), ("close", t("tip_stop"))):
+            row = tk.Frame(c, bg=BG)
+            row.pack(fill="x", pady=7)
+            im = ImageTk.PhotoImage(th.card(40, 40, 12, th.RAISED, th.RAISED, BG))
+            box = tk.Canvas(row, width=40, height=40, bg=BG, highlightthickness=0)
+            box.im = im
+            box.create_image(0, 0, image=im, anchor="nw")
+            box.create_image(20, 20, image=icons.image(icon, 18, ACCENT))
+            box.pack(side="left", padx=(0, 14))
+            tk.Label(row, text=text, bg=BG, fg=TEXT, font=self.F, wraplength=WIDTH - 70, justify="left").pack(side="left")
+        self.shortcut_on = tk.BooleanVar(self.r, value=True)
+        self._switch(self.page, t("add_shortcut"), self.shortcut_on).pack(fill="x", pady=(6, 0))
+        self.status = self._label("", MUTED, font=("Segoe UI", 10), pady=(12, 0))
+        bottom = tk.Frame(self.page, bg=BG)
+        bottom.pack(side="bottom", fill="x")
+        self.start_b = self._button(bottom, t("start_button"), self._finish, main=True)
+        self.start_b.pack(side="right")
+        self.r.bind("<Return>", lambda e: self._finish())
+
+    def _finish(self):
+        if self.shortcut_on.get():
+            try:
+                shortcut.create()
+            except Exception as e:  # not worth blocking the setup: say it once, the next click goes on
+                self.shortcut_on.set(False)
+                return self.status.config(text=f"⚠ {e}", fg=RED)
         settings.write({**settings.read(), **self.result, "language": i18n.current(), "setup_done": True})
         self.ok = True
         self.r.destroy()

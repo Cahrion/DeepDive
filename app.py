@@ -17,6 +17,8 @@ import tkinter.font as tkfont
 
 import keyboard
 
+from PIL import ImageTk
+
 import settings
 
 settings.migrate_legacy()  # before anything reads settings or model folders
@@ -29,8 +31,10 @@ import logo  # noqa: E402
 import macro  # noqa: E402
 import quick  # noqa: E402
 import setup_wizard  # noqa: E402
+import theme as th  # noqa: E402
 import uia  # noqa: E402
-from overlay import GREEN as O_GREEN, YELLOW as O_YELLOW, Overlay  # noqa: E402
+from cards import ConversationBadge  # noqa: E402
+from overlay import Overlay  # noqa: E402
 
 t = i18n.t
 
@@ -44,7 +48,7 @@ ACTION_TYPES = {"left_click", "double_click", "triple_click", "right_click", "mi
                 "scroll", "mouse_move", "left_click_drag"}
 HOTKEY = "ctrl+space"
 VOICE_HOTKEY = "ctrl+shift+space"  # press and speak, sends by itself on silence (no need to say "DeepDive")
-OVERLAY_PORT = 47711
+OVERLAY_PORT = int(os.environ.get("DEEPDIVE_PORT", "47711"))
 INJECTED = bridge.ROOT / "injected.flag"
 GATE = bridge.ROOT / "gate.flag"
 FINAL = bridge.ROOT / "final-text.txt"
@@ -69,20 +73,12 @@ def build_language_patterns():
 
 build_language_patterns()
 
-# ---- palette ----
-TRANSPARENT = "#010203"
-BG = "#131316"
-EDGE = "#2a2a30"
-FIELD = "#1b1b1f"
-FIELD_FOCUS = "#202025"
-TEXT = "#ededf0"
-MUTED = "#8a8a94"
-GREEN = "#7fd48b"
-YELLOW = "#e8b86a"
-RED = "#ff7a8a"
-BLUE = "#86b4ff"
-ACCENT = logo.ORANGE
-DRY_BG = "#3a2f1a"
+# ---- palette (theme.py: light or dark, like Windows) ----
+TRANSPARENT = th.KEY
+BG = FIELD = th.SURFACE
+EDGE, TEXT, MUTED, GREEN, YELLOW, RED, BLUE, ACCENT, DRY_BG = (
+    th.EDGE, th.TEXT, th.MUTED, th.GREEN, th.YELLOW, th.RED, th.BLUE, th.ACCENT, th.DRY_BG)
+RECENT = bridge.ROOT / "logs" / "recent.json"  # last typed/spoken commands, for the suggestions
 
 W, H_SMALL, H_LARGE, R = 480, 56, 380, 27
 
@@ -93,18 +89,15 @@ def font(families, size, bold=False):
     return (fam, size, "bold" if bold else "normal")
 
 
-def rounded(c: tk.Canvas, x0, y0, x1, y1, r, **kw):
-    p = [x0 + r, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y1 - r, x1, y1, x1 - r, y1,
-         x0 + r, y1, x0, y1, x0, y1 - r, x0, y0 + r, x0, y0]
-    return c.create_polygon(p, smooth=True, splinesteps=24, **kw)
-
-
 class App:
     def __init__(self, dry: bool = False):
         self.dry = dry
         self.process = None
         self.running = False
         self.q: queue.Queue = queue.Queue()
+        self.h, self.panel = H_SMALL, None  # panel under the input: None | "log" | "suggest" | "question"
+        self._anim = 0
+        self._note = None  # (text, color): short message shown inside the empty input
         self._last_esc = 0.0
         self._shown = False
         self.auto = True          # picks up speech that starts with "DeepDive, ..." by itself
@@ -147,9 +140,14 @@ class App:
         self.logo_c.create_image(18, 20, image=self._logo_img)
         self.logo_c.bind("<ButtonPress-1>", self._drag_start)
         self.logo_c.bind("<B1-Motion>", self._drag)
-        self.entry = tk.Entry(self.bar, font=self.F_INPUT, bg=FIELD, fg=TEXT, relief="flat",
+        self.entry_text = tk.StringVar(r)
+        self.entry = tk.Entry(self.bar, font=self.F_INPUT, bg=FIELD, fg=TEXT, relief="flat", textvariable=self.entry_text,
                               insertbackground=ACCENT, insertwidth=2, highlightthickness=0, bd=0)
         self.entry.pack(side="left", fill="x", expand=True, ipady=4)
+        # placeholder / short message: lies over the empty input, so the text in the input is always the user's
+        self.ghost = tk.Label(self.entry, bg=FIELD, fg=MUTED, font=self.F_INPUT, anchor="w", padx=0, pady=0, bd=0,
+                              cursor="xterm")
+        self.ghost.bind("<Button-1>", lambda e: (self.entry.focus_force(), self._suggest()))
 
         def button(name, hover, cmd, size=18):
             b = icons.IconButton(self.bar, name, size, MUTED, bg=FIELD, cursor="hand2")
@@ -169,10 +167,13 @@ class App:
             self.dry_badge = tk.Label(self.bar, text=t("dry_badge"), bg=DRY_BG, fg=YELLOW,
                                       font=(self.F_SMALL[0], 8, "bold"))
             self.dry_badge.pack(side="right", padx=(6, 2))
-        self._placeholder = t("placeholder")
-        self._show_placeholder()
+        self.entry_text.trace_add("write", lambda *_: self._typed())
+        self._show_ghost()
         self.entry.bind("<FocusIn>", lambda e: self._focus(True))
         self.entry.bind("<FocusOut>", lambda e: self._focus(False))
+        self.entry.bind("<Button-1>", lambda e: self._suggest(), add="+")
+        self.entry.bind("<Down>", lambda e: self._pick(1))
+        self.entry.bind("<Up>", lambda e: self._pick(-1))
         self.entry.bind("<Return>", lambda e: self.start())
         self.entry.bind("<Escape>", lambda e: self.hide())
 
@@ -182,7 +183,7 @@ class App:
                            spacing1=3, spacing3=3, cursor="arrow")
         g = self.log
         g.tag_config("task", foreground=TEXT, font=(self.F_LOG[0], 10, "bold"), spacing1=10)
-        g.tag_config("say", foreground="#cfd3dc", lmargin1=18, lmargin2=18)
+        g.tag_config("say", foreground=th.SOFT, lmargin1=18, lmargin2=18)
         g.tag_config("action", foreground=BLUE, font=self.F_MONO, lmargin1=18, lmargin2=34)
         g.tag_config("approval", foreground=YELLOW, lmargin1=18, lmargin2=18)
         g.tag_config("ok", foreground=GREEN, lmargin1=18)
@@ -190,8 +191,11 @@ class App:
         g.tag_config("muted", foreground=MUTED, font=self.F_MONO)
         self.hint = tk.Label(self.c, bg=BG, fg=MUTED, font=self.F_SMALL, text=t("hint"))
 
-        # pill at the top + DeepDive cursor
+        self.below = tk.Frame(self.c, bg=BG)  # suggestions or DeepDive's question
+
+        # island at the top + DeepDive cursor
         self.overlay = Overlay(r, self.F_INPUT[0])
+        self.badge = ConversationBadge(r, lambda: self.q.put(("mic", None)))
         self._taskbar_button()
 
         self._draw(H_SMALL)
@@ -298,10 +302,8 @@ class App:
         i18n.set_language(code)
         build_language_patterns()
         # static texts
-        was_placeholder = self.entry.get() == self._placeholder
-        self._placeholder = t("placeholder")
-        if was_placeholder or not self.entry.get():
-            self._show_placeholder()
+        self._close_panel()
+        self._show_ghost()
         self.hint.config(text=t("hint"))
         if self.dry:
             self.dry_badge.config(text=t("dry_badge"))
@@ -310,49 +312,172 @@ class App:
             self._start_live()
         bridge.restart_all()  # new system prompt (reply language)
         note = "" if i18n.has_ui(code) else f" {t('interface_english')}"
-        self.overlay.info(f"{t('language')}: {i18n.native_name(code)}{note}", 2.5)
+        self._info(f"{t('language')}: {i18n.native_name(code)}{note}", 2.5)
         self.write(f"• {t('language')}: {i18n.native_name(code)}{note}")
 
     # ---------- drawing ----------
-    def _draw(self, h: int):
+    def _draw(self, h: int, window_h: int | None = None):
+        """The command box: one card; the panel (log, suggestions, question) opens inside it, below the input."""
         self.h = h
         sw = self.root.winfo_screenwidth()
         if not hasattr(self, "_pos"):
             self._pos = (sw // 2 - W // 2, 12)  # top center
-        self.root.geometry(f"{W}x{h}+{self._pos[0]}+{self._pos[1]}")
+        self.root.geometry(f"{W}x{window_h or h}+{self._pos[0]}+{self._pos[1]}")
         c = self.c
-        c.delete("bg")
-        if h > H_SMALL:
-            rounded(c, 6, 30, W - 7, h - 2, 18, fill=BG, outline=EDGE, width=1, tags="bg")
-        self._field_bg = rounded(c, 1, 1, W - 2, H_SMALL - 2, R, fill=FIELD, outline=EDGE, width=1, tags="bg")
-        c.tag_lower("bg")
-        c.delete("win")
+        focused = getattr(self, "_focused", False)
+        self._bg_image = ImageTk.PhotoImage(th.card(W, h, R, FIELD, th.mix(EDGE, ACCENT, 0.8) if focused else EDGE,
+                                                    TRANSPARENT, 1.3))
+        c.delete("bg", "win")
+        c.create_image(0, 0, image=self._bg_image, anchor="nw", tags="bg")
         c.create_window(14, 7, anchor="nw", window=self.bar, width=W - 28, height=H_SMALL - 14, tags="win")
         if h > H_SMALL:
-            c.create_window(22, H_SMALL + 10, anchor="nw", window=self.log, width=W - 44,
-                            height=h - H_SMALL - 10 - 30, tags="win")
-            c.create_window(W // 2, h - 16, anchor="center", window=self.hint, tags="win")
+            c.create_line(22, H_SMALL, W - 22, H_SMALL, fill=EDGE, tags="bg")
+            if self.panel == "log" and h > H_SMALL + 60:
+                c.create_window(22, H_SMALL + 10, anchor="nw", window=self.log, width=W - 44,
+                                height=h - H_SMALL - 10 - 30, tags="win")
+                c.create_window(W // 2, h - 16, anchor="center", window=self.hint, tags="win")
+            elif self.panel in ("suggest", "question"):
+                c.create_window(12, H_SMALL + 6, anchor="nw", window=self.below, width=W - 24,
+                                height=max(1, h - H_SMALL - 26), tags="win")
+
+    def _open_panel(self, panel: str | None, h: int = H_SMALL):
+        """Opens/closes the panel with a short slide."""
+        self.panel = panel or self.panel
+        self._anim += 1
+        run, h0, t0 = self._anim, self.h, time.time()
+
+        def frame():
+            if run != self._anim:  # another size was asked for meanwhile
+                return
+            p = min(1.0, (time.time() - t0) / 0.16)
+            if p >= 1:
+                self.panel = panel
+            # the window has the larger size for the whole slide (resizing it every frame flashes black)
+            self._draw(round(h0 + (h - h0) * (1 - (1 - p) ** 3)), max(h, h0) if p < 1 else None)
+            if p < 1:
+                self.root.after(12, frame)
+        if not self._shown or h0 == h:
+            self.panel = panel
+            return self._draw(h)
+        frame()
+
+    def _close_panel(self):
+        if self.panel or self.h != H_SMALL:
+            self._open_panel(None)
 
     def _toggle_log(self, open_: bool | None = None):
-        open_ = (self.h == H_SMALL) if open_ is None else open_
-        self._draw(H_LARGE if open_ else H_SMALL)
+        open_ = (self.panel != "log") if open_ is None else open_
+        self._open_panel("log", H_LARGE) if open_ else self._close_panel()
 
     def _focus(self, has: bool):
-        color = FIELD_FOCUS if has else FIELD
-        self.c.itemconfig(self._field_bg, fill=color, outline=ACCENT if has else EDGE)
-        for w in (self.bar, self.entry, *self.bar.winfo_children()):
-            if w.cget("bg") != DRY_BG:
-                w.configure(bg=color)
-        if has and self.entry.get() == self._placeholder:
-            self.entry.delete(0, "end")
-            self.entry.config(fg=TEXT)
-        elif not has and not self.entry.get():
-            self._show_placeholder()
+        self._focused = has
+        if not has and self.panel == "suggest":
+            return self._close_panel()
+        self._draw(self.h)
 
-    def _show_placeholder(self):
+    # ---------- input: placeholder, short messages, suggestions ----------
+    def _show_ghost(self):
+        text, color = self._note or (t("placeholder"), MUTED)
+        if self.entry.get():
+            return self.ghost.place_forget()
+        self.ghost.config(text=text, fg=color)
+        self.ghost.place(x=5, rely=0.5, anchor="w", relwidth=1.0)
+
+    def _typed(self):
+        if self.entry.get():
+            self._note = None
+            if self.panel == "suggest" and not getattr(self, "_picking", False):
+                self._close_panel()
+        self._show_ghost()
+
+    def _info(self, text: str, seconds: float = 3.0, color: str = MUTED):
+        """Short message: inside the command box while it is open, otherwise on the island."""
+        if not self._shown:
+            return self.overlay.info(text, seconds, color)
+        self._note = note = (text, color)
+        self._show_ghost()
+
+        def expire():
+            if self._note is note:
+                self._note = None
+                self._show_ghost()
+        self.root.after(int(seconds * 1000), expire)
+
+    def _recent(self) -> list[str]:
+        try:
+            return [x for x in json.loads(RECENT.read_text(encoding="utf-8")) if isinstance(x, str)][:3]
+        except (OSError, ValueError):
+            return []
+
+    def _remember(self, task: str):
+        rest = [x for x in self._recent() if uia.fold(x) != uia.fold(task)]
+        try:
+            RECENT.parent.mkdir(exist_ok=True)
+            RECENT.write_text(json.dumps([task[:200], *rest][:3], ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+
+    def _clear_below(self):
+        for w in self.below.winfo_children():
+            w.destroy()
+
+    def _suggest(self):
+        """Recent commands and examples under the empty input. Choosing one only fills the input; Enter runs it."""
+        if self.running or self.entry.get() or self.panel:
+            return
+        self._clear_below()
+        self._rows, self._row = [], -1
+        recent = self._recent()
+        seen = {uia.fold(x) for x in recent}
+        examples = [x for x in (t("ex1"), t("ex2"), t("ex3")) if uia.fold(x) not in seen][:2 if recent else 3]
+        h = 26
+        for title, icon, items in ((t("recent"), "clock", recent), (t("try_saying"), "spark", examples)):
+            if not items:
+                continue
+            tk.Label(self.below, text=title, bg=BG, fg=MUTED, font=self.F_SMALL, anchor="w").pack(fill="x", padx=12, pady=(6, 2))
+            h += 27
+            for text in items:
+                row = tk.Label(self.below, text="  " + text, image=icons.image(icon, 15, MUTED), compound="left", bg=BG,
+                               fg=TEXT, font=self.F_LOG, anchor="w", padx=12, cursor="hand2", height=30, bd=0)
+                row.pack(fill="x")
+                h += 30
+                i = len(self._rows)
+                self._rows.append((row, text))
+                row.bind("<Enter>", lambda e, i=i: self._mark_row(i))
+                row.bind("<Button-1>", lambda e, i=i: self._use(i))
+        self._open_panel("suggest", H_SMALL + h)
+
+    def _mark_row(self, i: int):
+        self._row = i
+        for n, (row, _) in enumerate(self._rows):
+            row.config(bg=th.RAISED if n == i else BG)
+
+    def _use(self, i: int):
         self.entry.delete(0, "end")
-        self.entry.insert(0, self._placeholder)
-        self.entry.config(fg=MUTED)
+        self.entry.insert(0, self._rows[i][1])  # typing closes the panel
+        self.entry.icursor("end")
+        self.entry.focus_force()
+
+    def _pick(self, step: int):
+        if self.panel != "suggest":
+            self._suggest()
+            return "break"
+        self._mark_row((self._row + step) % len(self._rows) if self._row >= 0 or step > 0 else len(self._rows) - 1)
+        self._picking = True  # keep the panel open while moving with the arrow keys
+        self.entry.delete(0, "end")
+        self.entry.insert(0, self._rows[self._row][1])
+        self.entry.icursor("end")
+        self._picking = False
+        return "break"
+
+    def _show_question(self, text: str):
+        self._clear_below()
+        l = tk.Label(self.below, text=text, bg=BG, fg=TEXT, font=(self.F_LOG[0], 11), anchor="w", justify="left",
+                     wraplength=W - 60)
+        l.pack(fill="x", padx=12, pady=(8, 0))
+        l.update_idletasks()
+        self._info(t("answer_prompt"), 90, YELLOW)
+        self._open_panel("question", H_SMALL + l.winfo_reqheight() + 34)
 
     def _drag_start(self, e):
         self._dx, self._dy = e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y()
@@ -360,6 +485,10 @@ class App:
     def _drag(self, e):
         self._pos = (e.x_root - self._dx, e.y_root - self._dy)
         self.root.geometry(f"+{self._pos[0]}+{self._pos[1]}")
+        x, y = self._pos[0] + W / 2, self._pos[1]  # the island opens where the box is (on the main screen)
+        o = self.overlay
+        inside = 200 < x < o.sw - 200 and 0 <= y < o.sh - 240
+        o.anchor = (x, y) if inside else (o.sw / 2, 12)
 
     def _status(self, color: str):
         self.status_dot.config(fg=color)
@@ -367,7 +496,7 @@ class App:
     # ---------- voice ----------
     def _mic_color(self):
         if not voice or not self.listener:
-            self.mic.config(fg="#45454d")
+            self.mic.config(fg=th.DISABLED)
         else:
             self.mic.config(fg=GREEN if self.auto else MUTED)
 
@@ -377,27 +506,27 @@ class App:
             if self.listener:
                 self.listener.enabled.set()
             self.write(f"• 🎙 {t('conversation_on')}")
+            self.badge.show()
 
     def _conversation_off(self, quiet: bool = False):
         """Leave the voice conversation, back to the typed box."""
         if not self.conversation:
             return
         self.conversation = False
+        self.badge.hide()
         if self.listener and not self.auto and not self.running:
             self.listener.enabled.clear()
         if not quiet:
-            self.overlay.hide()
-            self.overlay.info(t("typed_mode_info"), 2.5)
             self.write(f"• ⌨ {t('conversation_off')}")
-            self.show()
+            self.show(note=(t("typed_mode_info"), 2.5, MUTED))
 
     def _voice_now(self):
         if not self.listener:
             return self.write(f"⚠ {t('voice_off')}: {globals().get('VOICE_ERROR', t('no_mic'))}")
         self._forced = True
         self.listener.listen_now()
-        self.hide()  # the box disappears, the live logo shows instead
         self.overlay.listening()
+        self.hide()  # the box turns into the voice wave
 
     def _voice_started(self):
         self.stream.begin()
@@ -589,7 +718,7 @@ class App:
             self._spec_cancel(s)  # invalid/too different: the early send is dropped, the normal path follows
         if self.question_port:  # spoken answer to DeepDive's question (no need to say "DeepDive")
             if voice.is_noise(text):  # silence or a Whisper invention is not an answer: keep waiting
-                self.overlay.info(t("didnt_catch"), 2.5, O_YELLOW)
+                self._info(t("didnt_catch"), 2.5, YELLOW)
                 if self.listener:
                     self._forced = True
                     self.listener.listen_now()
@@ -597,7 +726,7 @@ class App:
             return self._answer_question(text)
         if voice.is_noise(text):
             if forced and text:  # something was heard but not understood (silence stays silent)
-                self.overlay.info(t("didnt_catch"), 2.5, O_YELLOW)
+                self._info(t("didnt_catch"), 2.5, YELLOW)
             elif not self.running:
                 self.overlay.hide()
             return
@@ -609,19 +738,19 @@ class App:
         if (woke or forced or self.conversation) and EXIT_RE.match(uia.fold(task or text)):
             if self.conversation:
                 return self._conversation_off()
-            return self.overlay.info(t("already_typed"), 2)
+            return self._info(t("already_typed"), 2)
         if self.conversation and not woke:
             task = text.strip()  # no wake word needed during a conversation
         elif not (forced or woke):
             # spoken without "DeepDive": ignore, but briefly show what was heard
-            self.overlay.info(t("heard_hint", text=text[:50]), 2.5)
+            self._info(t("heard_hint", text=text[:50]), 2.5)
             return
         if not task:  # just "DeepDive": open the conversation and wait for the command
             self._conversation_on()
-            self.overlay.info(t("yes_what"), 2.0)
+            self._info(t("yes_what"), 2.0)
             return self.root.after(300, self._voice_now)
         self._conversation_on()
-        self.overlay.info(f"“{task}”", 1.2, O_GREEN)
+        self._info(f"“{task}”", 1.2, GREEN)
         self.entry.delete(0, "end")
         self.entry.config(fg=TEXT)
         self.entry.insert(0, task)
@@ -665,14 +794,20 @@ class App:
         elif kind == "key":
             k.working(f"{t('log_key')}  {text}")
         elif kind == "approval":
-            k.info(f"{t('approval')}: {text}", 6, O_YELLOW)
+            self.watcher.stop()  # reaching for the buttons is not an intervention
+            k.step(f"{t('approval')}: {text}")
+            k.hide()  # the approval card takes the island's place
+        elif kind == "approval_done":
+            k.end_step("ok" if o.get("ok") else "bad")
+            k.thinking(t("continuing"))
+            # after a click the hand is still on the mouse: give it a moment before "touching the mouse stops"
+            self.root.after(700 if o.get("clicked") else 0, lambda: self.running and self.watcher.start())
         elif kind == "highlight" and x is not None:
             k.highlight(x, y, text or t("click_here"), o.get("box"), bool(o.get("clear")))
         elif kind == "question":
             self.question_port = o.get("port")
             self.watcher.stop()  # typing/speaking the answer is not an intervention
-            k.info(f"❓ {text}", 90, O_YELLOW)  # already in the log as a tool line
-            self.write(f"💬 {t('answer_prompt')}")
+            self._show_question(text or "")  # already in the log as a tool line
             self.show()
             if self.listener:
                 self._forced = True
@@ -691,6 +826,11 @@ class App:
         mark = {"task": "", "say": "", "action": "→ ", "approval": "⏳ ", "ok": "✓ ", "error": "! "}[tag]
         if tag == "error" or msg.startswith("❓"):
             self._toggle_log(True)
+        if msg == "✗":  # the running step did not work (the model tries something else)
+            return self.overlay.end_step("bad")
+        text = text.replace("`", "")
+        if self.running and msg[0] in "🖱⌨…":
+            self.overlay.step(text)
         g = self.log
         g.config(state="normal")
         if tag == "task":
@@ -708,6 +848,8 @@ class App:
             return
         socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(answer.encode("utf-8"), ("127.0.0.1", port))
         self.write(f"▶ {t('answer')}: {answer or t('empty')}")
+        self._note = None
+        self._show_ghost()
         self.overlay.thinking(t("continuing"))
         self.hide()
         self.root.after(400, self.watcher.start)
@@ -738,7 +880,7 @@ class App:
                     self.write(data)
                 elif kind == "toggle":
                     if not self.running:
-                        self.hide() if self._shown else self.show()
+                        self.hide() if self._shown else self.show(suggest=True)
                 elif kind == "stop" and self.running:
                     self._stop("■ " + t("stopped_esc"))
                 elif kind == "intervention" and self.running and not self.question_port:
@@ -750,7 +892,6 @@ class App:
                     elif self.listener and self.listener.speaking:
                         if not self.overlay.center_mode and (self._forced or self.conversation or WAKE_LIVE.match(data)):
                             self.overlay.listening()
-                        self.overlay.live_text(data)
                 elif kind == "answer":
                     self.overlay.answer(data)
                 elif kind == "esc":
@@ -771,13 +912,13 @@ class App:
                     self.auto = not self.auto
                     (self.listener.enabled.set if self.auto else self.listener.enabled.clear)()
                     self._mic_color()
-                    self.overlay.info(t("auto_on") if self.auto else t("auto_off"), 2)
+                    self._info(t("auto_on") if self.auto else t("auto_off"), 2)
                 elif kind == "voice_started":
                     if not self.running and self._forced:
                         self.overlay.listening()
                 elif kind == "transcribing":
                     if not self.running and self.overlay.center_mode:
-                        self.overlay.understanding(t("understanding"))
+                        self.overlay.understanding()
                 elif kind == "voice_text":
                     self._voice_text(*data)
                 elif kind == "spec":
@@ -797,32 +938,51 @@ class App:
                     if self.listener and not self.auto and not self.conversation:
                         self.listener.enabled.clear()
                     self._status(GREEN)
-                    self.overlay.hide()
+                    self.overlay.end_step("ok")
                     if self.conversation:  # voice conversation continues: the box stays closed, keep listening
-                        self.overlay.info("✓ " + t("done_listening"), 3, O_GREEN)
+                        self.overlay.hide()
+                        self._info("✓ " + t("done_listening"), 3, GREEN)
                     else:
-                        self.overlay.info("✓ " + t("done"), 2.5, O_GREEN)
-                        self.show()
+                        self.show(note=("✓ " + t("done"), 2.5, GREEN))
         except queue.Empty:
             pass
         self.root.after(40, self._process)
 
-    def show(self):
-        self._shown = True
+    def show(self, note: tuple | None = None, suggest: bool = False):
+        """Open the command box; if the island is on screen it turns into the box."""
+        if not self._shown:
+            self._shown = True
+            if self.overlay.to_box(W, self.h, lambda: self._shown and self._appear()):
+                self.overlay.pill_mode = "hidden"
+            else:
+                self.overlay.hide()
+                self._appear()
+        if note:
+            self._info(*note)
+        if suggest:
+            self.root.after(60, self._suggest)
+
+    def _appear(self):
         self.root.deiconify()
         self.root.lift()
-        self.root.after(30, lambda: (self.root.focus_force(), self.entry.focus_set()))
+        self.root.after(30, lambda: self._shown and (self.root.focus_force(), self.entry.focus_set()))
 
     def hide(self):
+        o = self.overlay
+        if self._shown and self.root.state() == "normal" and (o.pill_mode != "hidden" or o.center_mode):
+            o.from_box(W, self.h)  # the island takes over from the box
         self._shown = False
+        o.morph = None
         self.root.withdraw()
+        if self.panel in ("suggest", "question"):
+            self._close_panel()
 
     def start(self):
         task = self.entry.get().strip()
-        if self.running and self.question_port and task and task != self._placeholder:
+        if self.running and self.question_port and task:
             self.entry.delete(0, "end")
             return self._answer_question(task)
-        if not task or task == self._placeholder or self.running:
+        if not task or self.running:
             return
         self.entry.delete(0, "end")
         plain = task
@@ -841,6 +1001,7 @@ class App:
         screen = getattr(self, "_ready_screen", None)
         self._ready_screen = None
         self._prepare_task(voiced)
+        self._remember(plain)
 
         action = None if self.dry else quick.find(plain)
         if action:
@@ -880,9 +1041,10 @@ class App:
         else:
             VOICE_FLAG.unlink(missing_ok=True)
         self._status(ACCENT)
-        self.hide()
+        self._close_panel()
         self.overlay.clear()
         self.overlay.thinking(t("looking"))
+        self.hide()
         self.watcher.start()
         if self.listener:
             self.listener.enabled.set()  # while running, always listen for "stop"
@@ -966,6 +1128,7 @@ class App:
 
     def close(self):
         self.watcher.close()
+        self.badge.hide()
         if self.spec:
             self._spec_cancel(self.spec)
         bridge.close_all()

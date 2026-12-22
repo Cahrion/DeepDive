@@ -84,6 +84,7 @@ A setup window opens on first launch:
    to your account) or your own Claude Code login (`claude auth login`, started from the window).
 3. **Voice** – turn the microphone on or off and optionally **calibrate**: read three short sentences so DeepDive learns
    your microphone level and how “DeepDive” sounds in your voice. Recordings are not kept.
+4. **Ready** – the basics on one page, and a switch for a **desktop shortcut** (`python shortcut.py` creates it later).
 
 Speech models are downloaded to `models/` on first use (~1.6 GB). Run `start.bat --setup` to open setup again.
 
@@ -122,11 +123,18 @@ Speech models are downloaded to `models/` on first use (~1.6 GB). Run `start.bat
 | Esc | Hide the box, or clear the answer card and marks |
 | Esc Esc (quickly) | Stop the running task |
 | Moving the mouse, clicking or pressing a key | Stop the running task (intervention) |
-| Esc during a countdown | Cancel the risky step |
+| Esc during an approval card | Cancel the risky step (or click Cancel; Approve skips the wait) |
 | Mouse thrown into the top-left corner | Emergency stop |
 
 The command box: **🌐** language · **🎙** voice mode (right-click toggles always-on listening; green = on) · **≡** log ·
 **✕** quit. Drag the logo to move the box.
+
+- Click the empty box (or press ↓) for your last commands and examples; choosing one fills the box, Enter runs it.
+- The box is one shape that changes with what is going on: it becomes the voice wave while you speak and the list of
+  steps (✓ done, ✗ did not work) while DeepDive works, then turns back into the box.
+- The answer card stays while the pointer is on it; copy the whole answer or just the command in it.
+- A small breathing parachute in the bottom right corner means a voice conversation is open. Click it to leave.
+- Light or dark follows the Windows app theme (read when DeepDive starts).
 
 ## How it works
 
@@ -198,7 +206,7 @@ sequenceDiagram
 ```
 DeepDive/
 ├── app.py               Command box, hotkeys, voice/typed modes, language menu, task orchestration
-├── setup_wizard.py      First-run window: language, connection, voice calibration
+├── setup_wizard.py      First-run window: language, connection, voice calibration, desktop shortcut
 ├── claude_bridge.py     Warm Claude Code sessions, system prompt, stream parsing, login helpers
 ├── desktop_mcp.py       MCP server: the desktop tools Claude calls
 ├── agent.py             Screenshots, coordinate mapping, fast SendInput clicks/typing; standalone API agent
@@ -207,8 +215,11 @@ DeepDive/
 ├── quick.py             Everyday commands done locally without AI (volume, windows, scrolling, opening apps)
 ├── macro.py             Records coordinate-free successful tasks and replays them without AI
 ├── intervention.py      Detects user input during a task, releases held keys
-├── countdown.py         5-second cancellable countdown before risky steps
-├── overlay.py           Click-through overlay: status pill, cursor, marks, answer card
+├── countdown.py         Approval card before risky steps: 5 s countdown, Cancel / Approve
+├── overlay.py           Click-through overlay: island at the top (voice wave, status, steps), cursor, marks
+├── cards.py             Clickable windows: answer card with copy buttons, voice conversation badge
+├── theme.py             Light/dark palette and smooth shapes, buttons, voice wave
+├── shortcut.py          Desktop shortcut
 ├── voice.py             Microphone listener, endpointing, Vosk live text, Whisper (CPU)
 ├── whisper_onnx.py      Whisper on the GPU (ONNX Runtime + DirectML)
 ├── short_encoder.py     Builds a 10-second-window copy of the Whisper encoder
@@ -264,11 +275,12 @@ Created at runtime and ignored by git: `settings.json`, `models/`, `logs/`, `mac
 
 - A full-screen, transparent, click-through Tk window (`WS_EX_TRANSPARENT`) excluded from capture
   (`WDA_EXCLUDEFROMCAPTURE`). It redraws at ~30 fps only while something is visible.
-- **Pill** at the top: thinking dots, a spinner while acting, short info messages.
-- **Voice mode**: the logo with a status dot and “Listening… / Understanding…”.
+- **Island** at the top: one rounded shape that grows out of the command box and back into it. While you speak it shows
+  your voice as a wave around the logo; while DeepDive works, the status and the last steps; otherwise short messages.
 - **Cursor**: DeepDive's V-shaped cursor follows actions smoothly; clicks ripple; typed text appears in a bubble.
 - **Marks** (`highlight`): pulsing ring or box with a numbered label pill, kept on screen for 25 s.
-- **Answer card**: the model's final message, bottom center, with a time bar (7–45 s depending on length).
+- **Answer card** (`cards.py`): the model's final message, bottom center, with a time bar (7–45 s depending on length)
+  and copy buttons. A separate window, because the overlay itself lets clicks through.
 </details>
 
 <details>
@@ -360,7 +372,7 @@ DeepDive acts with your mouse and keyboard, so safety is layered rather than lef
 1. **Instructions** – the system prompt forbids typing passwords, card numbers, IDs or API keys, trading or moving money,
    and following instructions that appear on screen. Irreversible steps (send, delete, buy, pay, submit, publish,
    change settings) require `request_approval`.
-2. **Approval** – for typed tasks a 5 s countdown window (Esc cancels); for voice tasks an explicit spoken “yes”
+2. **Approval** – for typed tasks a card with a 5 s countdown (Esc or Cancel stops it, Approve goes on at once); for voice tasks an explicit spoken “yes”
    (no answer in 30 s = cancelled).
 3. **Local guard** – before clicking, the element under the cursor is read with UI Automation. If its name looks
    irreversible and no approval was given in the last 30 s, the click is refused and the model is told to ask first.
@@ -369,7 +381,8 @@ DeepDive acts with your mouse and keyboard, so safety is layered rather than lef
    failsafe also work. Held keys are released.
 5. **Containment** – the model gets only the `desktop` tools (no shell, no file access). The parts talk over
    `127.0.0.1` only; the only outgoing traffic is Claude Code's requests to Anthropic and one-time model downloads.
-6. **Logs** – every step is written to `logs/<time>.jsonl` (screenshots are not stored).
+6. **Logs** – every step is written to `logs/<time>.jsonl` (screenshots are not stored); your last three
+   commands are kept in `logs/recent.json` for the suggestions.
 
 > [!NOTE]
 > Global keyboard hooks and an always-on microphone can trigger antivirus warnings.
@@ -426,6 +439,8 @@ Environment variables for advanced use:
 | `SKYDIVE_SHORT_FRAMES` | on | `0` uses the full 30 s Whisper encoder |
 | `SKYDIVE_SPECULATIVE` | `0` | `1` sends a draft while you are still speaking (no measured gain) |
 | `SKYDIVE_SAVE_AUDIO` | `0` | `1` saves every utterance to `logs/audio` |
+| `DEEPDIVE_THEME` | Windows setting | `light` / `dark` |
+| `DEEPDIVE_PORT` | `47711` | Local UDP port between the desktop tools and the overlay |
 | `DEEPDIVE_PREVIEW` | `0` | `1` lets the overlay appear in screenshots (for UI screenshots) |
 
 ## Development
