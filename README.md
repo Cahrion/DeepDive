@@ -219,6 +219,7 @@ DeepDive/
 ├── countdown.py         Approval card before risky steps: 5 s countdown, Cancel / Approve
 ├── overlay.py           Click-through overlay: island at the top (voice wave, status, steps), cursor, marks
 ├── cards.py             Clickable windows: answer card with copy buttons, voice conversation badge
+├── logs.py              Task logs: hides texts, deletes old files
 ├── memory.py            Learned names, lasting facts and recent tasks
 ├── theme.py             Light/dark palette and smooth shapes, buttons, voice wave
 ├── shortcut.py          Desktop shortcut
@@ -385,7 +386,8 @@ DeepDive acts with your mouse and keyboard, so safety is layered rather than lef
    failsafe also work. Held keys are released.
 5. **Containment** – the model gets only the `desktop` tools (no shell, no file access). The parts talk over
    `127.0.0.1` only; the only outgoing traffic is Claude Code's requests to Anthropic and one-time model downloads.
-6. **Logs** – every step is written to `logs/<time>.jsonl` (screenshots are not stored); your last three
+6. **Logs** – every step is written to `logs/<time>.jsonl` without what you typed or said (only its length) and without
+   page paths or searches (only the site); screenshots are not stored. Logs are deleted after 7 days; your last three
    commands are kept in `logs/recent.json` for the suggestions.
 7. **Memory** – learned names and facts (`memory.json`) and the last 12 tasks of the past 24 hours (`logs/tasks.json`) stay
    on this computer as plain text and are sent to Claude only as context of a task. Delete the files to forget everything.
@@ -449,6 +451,8 @@ Environment variables for advanced use:
 | `SKYDIVE_SAVE_AUDIO` | `0` | `1` saves every utterance to `logs/audio` |
 | `DEEPDIVE_THEME` | Windows setting | `light` / `dark` |
 | `DEEPDIVE_PORT` | `47711` | Local UDP port between the desktop tools and the overlay |
+| `DEEPDIVE_LOG_DAYS` | `7` | Days to keep the task logs |
+| `DEEPDIVE_LOG_TEXT` | `0` | `1` keeps typed and spoken text in the logs (for debugging) |
 | `DEEPDIVE_PREVIEW` | `0` | `1` lets the overlay appear in screenshots (for UI screenshots) |
 
 ## Development

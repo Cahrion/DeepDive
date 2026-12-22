@@ -9,12 +9,12 @@ import socket
 import subprocess
 import sys
 import time as _t
-from datetime import datetime
 from pathlib import Path
 
 from mcp.server.mcpserver import Image, MCPServer
 
 import i18n
+import logs
 import memory
 import uia
 from agent import Agent, Stopped
@@ -68,9 +68,7 @@ server = MCPServer(
 
 
 def _log(**k):
-    k["t"] = datetime.now().isoformat(timespec="seconds")
-    with agent.log_file.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(k, ensure_ascii=False) + "\n")
+    logs.write(agent.log_file, k)
 
 
 def _gate() -> str | None:

@@ -125,6 +125,15 @@ def tasks() -> list[dict]:
         return []
 
 
+def drop_old_tasks():
+    with _lock:
+        try:
+            if len(d := tasks()) != len(json.loads(TASKS.read_text(encoding="utf-8"))):
+                _write(TASKS, d)
+        except (OSError, ValueError):
+            pass
+
+
 def add_task(task: str, result: str = "", qa: list[tuple[str, str]] = (), used: list[str] = ()):
     """used: apps and addresses opened in the task."""
     with _lock:

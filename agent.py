@@ -370,9 +370,8 @@ class Agent:
 
     # ---------- log ----------
     def _log(self, **k):
-        k["t"] = datetime.now().isoformat(timespec="seconds")
-        with self.log_file.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(k, ensure_ascii=False) + "\n")
+        import logs
+        logs.write(self.log_file, k)
 
     # ---------- loop ----------
     def run(self, task: str) -> str:

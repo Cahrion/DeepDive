@@ -28,6 +28,7 @@ import i18n  # noqa: E402
 import icons  # noqa: E402
 import intervention  # noqa: E402
 import logo  # noqa: E402
+import logs  # noqa: E402
 import macro  # noqa: E402
 import memory  # noqa: E402
 import quick  # noqa: E402
@@ -225,6 +226,7 @@ class App:
         threading.Thread(target=self._udp_listen, daemon=True).start()
         uia.preload()  # Start menu list for quick commands
         bridge.remove_empty_logs()
+        threading.Thread(target=self._clean_logs, daemon=True).start()
         bridge.warm(dry)  # get the Claude Code sessions ready in advance
         keyboard.on_press_key("esc", self._esc, suppress=False)
         r.after(40, self._process)
@@ -494,6 +496,13 @@ class App:
 
     def _status(self, color: str):
         self.status_dot.config(fg=color)
+
+    @staticmethod
+    def _clean_logs():
+        while True:  # it may stay open for days
+            logs.clean()
+            memory.drop_old_tasks()
+            time.sleep(12 * 3600)
 
     # ---------- voice ----------
     def _mic_color(self):
