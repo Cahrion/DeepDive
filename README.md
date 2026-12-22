@@ -101,7 +101,8 @@ Speech models are downloaded to `models/` on first use (~1.6 GB). Run `start.bat
 | “Open Notepad and type hello” | Does it, then reports in one short sentence. |
 | “What does this error mean?” | Looks at the screen and answers in a card at the bottom of the screen. No actions. |
 | “Where do I change the language?” | Marks the spot with a pulsing ring and a “Click here” label. Does not click. |
-| “Close it” (shortly after a task) | Continues the same conversation for 90 s, so “it” refers to the previous task. |
+| “Close it” (after a task) | Knows what “it” is: the conversation stays open for 90 s, or as long as the voice conversation does (30 min idle at most). |
+| “It is written GitHub” / “Remember that …” / “Forget …” | Learns the name for speech recognition, keeps the fact, or drops it. |
 | Something ambiguous | Asks a short question; answer by voice or by typing. |
 
 ### Voice
@@ -218,6 +219,7 @@ DeepDive/
 ├── countdown.py         Approval card before risky steps: 5 s countdown, Cancel / Approve
 ├── overlay.py           Click-through overlay: island at the top (voice wave, status, steps), cursor, marks
 ├── cards.py             Clickable windows: answer card with copy buttons, voice conversation badge
+├── memory.py            Learned names, lasting facts and recent tasks
 ├── theme.py             Light/dark palette and smooth shapes, buttons, voice wave
 ├── shortcut.py          Desktop shortcut
 ├── voice.py             Microphone listener, endpointing, Vosk live text, Whisper (CPU)
@@ -377,12 +379,16 @@ DeepDive acts with your mouse and keyboard, so safety is layered rather than lef
 3. **Local guard** – before clicking, the element under the cursor is read with UI Automation. If its name looks
    irreversible and no approval was given in the last 30 s, the click is refused and the model is told to ask first.
    Risky words come from every bundled language, because the screen language may differ from the interface language.
+   Enter is guarded the same way where it would send: in chat and comment boxes, next to a Send/Post button, on a focused
+   risky button. Search and address boxes, editors and shift+Enter are not affected.
 4. **You can always take over** – any real mouse or keyboard input stops the task; Esc Esc and the top-left corner
    failsafe also work. Held keys are released.
 5. **Containment** – the model gets only the `desktop` tools (no shell, no file access). The parts talk over
    `127.0.0.1` only; the only outgoing traffic is Claude Code's requests to Anthropic and one-time model downloads.
 6. **Logs** – every step is written to `logs/<time>.jsonl` (screenshots are not stored); your last three
    commands are kept in `logs/recent.json` for the suggestions.
+7. **Memory** – learned names and facts (`memory.json`) and the last 12 tasks of the past 24 hours (`logs/tasks.json`) stay
+   on this computer as plain text and are sent to Claude only as context of a task. Delete the files to forget everything.
 
 > [!NOTE]
 > Global keyboard hooks and an always-on microphone can trigger antivirus warnings.
@@ -431,6 +437,8 @@ Environment variables for advanced use:
 | `SKYDIVE_MODEL` | Claude Code default | Model passed to `claude --model` |
 | `SKYDIVE_EFFORT` | `low` | Reasoning effort (`low` / `medium` / `high`) |
 | `SKYDIVE_CONTEXT_S` | `90` | How long a finished task's context stays available |
+| `SKYDIVE_HOLD_S` | `1800` | The same while a voice conversation is open |
+| `SKYDIVE_CONTEXT_TOKENS` | `80000` | Longer conversations start clean and get only the gist of the recent tasks |
 | `SKYDIVE_POOL` | `2` | Number of warm Claude Code processes |
 | `SKYDIVE_MACRO` | `1` | `0` disables macro recording/replay |
 | `SKYDIVE_STT` | auto | `dml` (GPU) / `cpu` / `cpu1` (greedy) |

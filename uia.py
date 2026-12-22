@@ -258,5 +258,120 @@ def _risky_re() -> re.Pattern:
     return _risky
 
 
+def _vocab_re(kind: str) -> re.Pattern:
+    """A word list from every locale as one pattern ("_words.<kind>")."""
+    if kind not in _vocab:
+        w = sorted({fold(x) for x in i18n.all_words(kind) if x.strip()}, key=len, reverse=True)
+        # languages without spaces between words cannot use word boundaries
+        spaced = [re.escape(x) for x in w if x.isascii() or not re.search(r"[\u0e00-\u0e7f\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]", x)]
+        joined = [re.escape(x) for x in w if re.escape(x) not in spaced]
+        _vocab[kind] = re.compile("|".join([rf"(?<!\w)({'|'.join(spaced) or '(?!)'})(?!\w)"] + joined))
+    return _vocab[kind]
+
+
+_vocab: dict[str, re.Pattern] = {}
+CHAT_APPS = re.compile(r"(?<!\w)(whatsapp|telegram|slack|discord|teams|messenger|signal|claude|chatgpt|gemini|copilot)(?!\w)")
+EDITORS = {"winword.exe", "excel.exe", "powerpnt.exe", "notepad.exe", "notepad++.exe", "explorer.exe", "wordpad.exe"}
+
+
+def _process_name(pid: int) -> str:
+    k32 = ctypes.WinDLL("kernel32")
+    k32.OpenProcess.restype = ctypes.c_void_p
+    h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ""
+    b, n = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
+    ok = k32.QueryFullProcessImageNameW(ctypes.c_void_p(h), 0, b, ctypes.byref(n))
+    k32.CloseHandle(ctypes.c_void_p(h))
+    return os.path.basename(b.value).lower() if ok else ""
+
+
+def enter_verdict(role: str, label: str, title: str, process: str = "", ctrl: bool = False,
+                  send_button: str = "") -> str:
+    """Would Enter send something here? Returns what makes it look so, "" if not.
+    role: UIA control type of the focused element ("" = could not be read); label: its name and hint."""
+    if role in ("ButtonControl", "HyperlinkControl", "MenuItemControl", "SplitButtonControl"):
+        return label if is_risky(label) else ""  # Enter presses the button
+    k = fold(label)
+    if process in EDITORS or _vocab_re("search").search(k):
+        return ""
+    if _vocab_re("compose").search(k) and (ctrl or not _vocab_re("mail_body").search(k)):
+        return label
+    if CHAT_APPS.search(f"{fold(title)} {fold(process.removesuffix('.exe'))}"):
+        return title or process
+    if send_button and (ctrl or not _vocab_re("mail_body").search(k)):
+        return send_button
+    return ""
+
+
+def _send_button_near(c, seconds: float = 0.7) -> str:
+    """A Send/Post button that belongs to the focused field: looks through its nearest ancestors."""
+    r = c.BoundingRectangle
+    if r.height() > 500:  # a whole page or document, not a message box
+        return ""
+    end, seen, parent = time.time() + seconds, 0, c
+    for _ in range(6):
+        parent = parent.GetParentControl()
+        if not parent:
+            break
+        queue = [parent]
+        while queue and time.time() < end and seen < 400:
+            x = queue.pop(0)
+            seen += 1
+            if x.ControlTypeName in ("ButtonControl", "SplitButtonControl") and _vocab_re("send").search(fold(x.Name or "")):
+                b = x.BoundingRectangle
+                if b.width() > 0 and b.top < r.bottom + 220 and b.bottom > r.top - 220:
+                    return x.Name
+            child = x.GetFirstChildControl()
+            while child:
+                queue.append(child)
+                child = child.GetNextSiblingControl()
+        if time.time() >= end:
+            break
+    return ""
+
+
+def enter_sends(ctrl: bool = False) -> str:
+    """Would pressing Enter now send a message, a comment or a form? (what makes it look so, or "")"""
+    h, title = foreground_window()
+    pid = ctypes.c_ulong()
+    _u32.GetWindowThreadProcessId(h, ctypes.byref(pid))
+    process = _process_name(pid.value)
+    # Browsers build their accessibility tree only once somebody asks: give a new window time to answer
+    first = h not in _asked
+    _asked.add(h)
+    end = time.time() + (1.5 if first else 0.4)
+    while True:
+        role, label, button = _focused_field(process, title, ctrl)
+        v = enter_verdict(role, label, title, process, ctrl, button)
+        readable = role in FIELDS or role in ("ButtonControl", "HyperlinkControl", "MenuItemControl", "SplitButtonControl")
+        if v or process in EDITORS or time.time() >= end or (
+                readable and (not first or _vocab_re("search").search(fold(label)))):
+            return v[:120]
+        time.sleep(0.1)
+
+
+_asked: set[int] = set()
+FIELDS = ("EditControl", "DocumentControl", "ComboBoxControl", "GroupControl", "CustomControl")
+
+
+def _focused_field(process: str, title: str, ctrl: bool) -> tuple[str, str, str]:
+    """(role, label, Send button that belongs to it) of the element with the keyboard focus."""
+    role = label = button = ""
+    try:
+        auto = _auto()
+        with auto.UIAutomationInitializerInThread():
+            c = auto.GetFocusedControl()
+            if c:
+                role = c.ControlTypeName
+                label = " ".join(x for x in (c.Name, c.HelpText) if x)[:200]
+                if role in FIELDS and process not in EDITORS and not enter_verdict(role, label, title, process, ctrl) \
+                        and not _vocab_re("search").search(fold(label)):
+                    button = _send_button_near(c)
+    except Exception:
+        pass
+    return role, label, button
+
+
 def is_risky(name: str) -> bool:
     return bool(name and _risky_re().search(fold(name)))

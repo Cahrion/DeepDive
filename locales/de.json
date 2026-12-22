@@ -1,4 +1,7 @@
 {
+ "log_learned": "Gelernt",
+ "log_remembered": "Merkt sich",
+ "log_forgot": "Vergessen",
  "add_shortcut": "Verknüpfung auf dem Desktop anlegen",
  "approve": "Bestätigen",
  "recent": "Zuletzt",
@@ -301,6 +304,27 @@
    "DeepDive, speicher die Datei auf dem Desktop und schließ sie.",
    "DeepDive, scroll auf der Seite nach unten.",
    "DeepDive, wo muss ich klicken, um die Sprache zu ändern?"
+  ],
+  "send": [
+   "senden",
+   "posten",
+   "veröffentlichen",
+   "antworten",
+   "kommentieren"
+  ],
+  "compose": [
+   "nachricht",
+   "kommentar",
+   "antwort",
+   "antworten"
+  ],
+  "search": [
+   "suche",
+   "suchen",
+   "adresse"
+  ],
+  "mail_body": [
+   "nachrichtentext"
   ]
  },
  "_stt_prompt": "DeepDive, schließ die Chrome-Tabs auf dem Bildschirm. Öffne den Editor und speicher ihn auf dem Desktop. DeepDive, öffne den Bilder-Ordner auf dem Desktop."

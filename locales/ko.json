@@ -1,4 +1,7 @@
 {
+ "log_learned": "학습함",
+ "log_remembered": "기억함",
+ "log_forgot": "잊음",
  "add_shortcut": "바탕 화면에 바로 가기 추가",
  "approve": "승인",
  "recent": "최근",
@@ -269,6 +272,24 @@
    "DeepDive, 파일을 바탕화면에 저장하고 닫아 줘.",
    "DeepDive, 페이지 아래로 스크롤해 줘.",
    "DeepDive, 언어를 바꾸려면 어디를 눌러야 해?"
+  ],
+  "send": [
+   "보내기",
+   "전송",
+   "게시",
+   "답장"
+  ],
+  "compose": [
+   "메시지",
+   "댓글",
+   "답장"
+  ],
+  "search": [
+   "검색",
+   "주소"
+  ],
+  "mail_body": [
+   "메일 본문"
   ]
  },
  "_stt_prompt": "DeepDive, 화면에 있는 크롬 탭 닫아 줘. 메모장 열고 바탕화면에 저장해 줘. DeepDive, 바탕화면에 있는 사진 폴더 열어 줘."

@@ -1,4 +1,7 @@
 {
+ "log_learned": "Zapamiętano słowo",
+ "log_remembered": "Zapamięta",
+ "log_forgot": "Zapomniano",
  "add_shortcut": "Dodaj skrót na pulpicie",
  "approve": "Zatwierdź",
  "recent": "Ostatnie",
@@ -287,6 +290,25 @@
    "DeepDive, zapisz plik na pulpicie i go zamknij.",
    "DeepDive, przewiń stronę w dół.",
    "DeepDive, gdzie mam kliknąć, żeby zmienić język?"
+  ],
+  "send": [
+   "wyślij",
+   "opublikuj",
+   "odpowiedz",
+   "skomentuj"
+  ],
+  "compose": [
+   "wiadomość",
+   "komentarz",
+   "odpowiedź"
+  ],
+  "search": [
+   "szukaj",
+   "wyszukaj",
+   "adres"
+  ],
+  "mail_body": [
+   "treść wiadomości"
   ]
  },
  "_stt_prompt": "DeepDive, zamknij karty Chrome na ekranie. Otwórz Notatnik i zapisz go na pulpicie. DeepDive, otwórz folder Obrazy na pulpicie."

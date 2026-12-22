@@ -14,6 +14,7 @@ import numpy as np
 import sounddevice as sd
 
 import i18n
+import memory
 import settings
 
 ROOT = Path(__file__).parent
@@ -52,7 +53,8 @@ def hotwords() -> str:
 
 def stt_prompt() -> str:
     """Example sentence in the chosen language: steers Whisper's spelling and punctuation."""
-    return i18n.local("_stt_prompt") or "DeepDive."
+    names = memory.words()  # the user's own names, learned over time
+    return (", ".join(["DeepDive"] + names) + ". " if names else "") + (i18n.local("_stt_prompt") or "DeepDive.")
 
 
 # The wake word ("DeepDive"; "Claude" too, from old habit) comes out of Whisper in many spellings

@@ -1,4 +1,7 @@
 {
+ "log_learned": "已学会",
+ "log_remembered": "已记住",
+ "log_forgot": "已忘记",
  "add_shortcut": "在桌面添加快捷方式",
  "approve": "批准",
  "recent": "最近",
@@ -277,6 +280,25 @@
    "DeepDive, 把文件保存到桌面然后关闭。",
    "DeepDive, 把页面往下滚动。",
    "DeepDive, 要改语言应该点哪里？"
+  ],
+  "send": [
+   "发送",
+   "发布",
+   "回复",
+   "评论"
+  ],
+  "compose": [
+   "消息",
+   "评论",
+   "回复",
+   "留言"
+  ],
+  "search": [
+   "搜索",
+   "地址"
+  ],
+  "mail_body": [
+   "邮件正文"
   ]
  },
  "_stt_prompt": "DeepDive, 关闭屏幕上的 Chrome 标签页。打开记事本，保存到桌面。DeepDive, 打开桌面上的图片文件夹。"

@@ -1,4 +1,7 @@
 {
+ "log_learned": "Aprendido",
+ "log_remembered": "Recordará",
+ "log_forgot": "Olvidado",
  "add_shortcut": "Añadir un acceso directo al escritorio",
  "approve": "Aprobar",
  "recent": "Recientes",
@@ -283,6 +286,26 @@
    "DeepDive, guarda el archivo en el escritorio y ciérralo.",
    "DeepDive, baja por la página.",
    "DeepDive, ¿dónde hago clic para cambiar el idioma?"
+  ],
+  "send": [
+   "enviar",
+   "publicar",
+   "responder",
+   "comentar"
+  ],
+  "compose": [
+   "mensaje",
+   "comentario",
+   "respuesta",
+   "responder"
+  ],
+  "search": [
+   "buscar",
+   "búsqueda",
+   "dirección"
+  ],
+  "mail_body": [
+   "cuerpo del mensaje"
   ]
  },
  "_stt_prompt": "DeepDive, cierra las pestañas de Chrome de la pantalla. Abre el Bloc de notas y guárdalo en el escritorio. DeepDive, abre la carpeta Imágenes del escritorio."

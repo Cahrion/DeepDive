@@ -29,6 +29,7 @@ import icons  # noqa: E402
 import intervention  # noqa: E402
 import logo  # noqa: E402
 import macro  # noqa: E402
+import memory  # noqa: E402
 import quick  # noqa: E402
 import setup_wizard  # noqa: E402
 import theme as th  # noqa: E402
@@ -223,6 +224,7 @@ class App:
                 self.root.after(500, lambda h=str(e): self.write(f"⚠ {t('mic_failed')}: {h}"))
         threading.Thread(target=self._udp_listen, daemon=True).start()
         uia.preload()  # Start menu list for quick commands
+        bridge.remove_empty_logs()
         bridge.warm(dry)  # get the Claude Code sessions ready in advance
         keyboard.on_press_key("esc", self._esc, suppress=False)
         r.after(40, self._process)
@@ -502,7 +504,7 @@ class App:
 
     def _conversation_on(self):
         if not self.conversation:
-            self.conversation = True
+            self.conversation = bridge.conversation = True  # the context stays open as long as this
             if self.listener:
                 self.listener.enabled.set()
             self.write(f"• 🎙 {t('conversation_on')}")
@@ -512,7 +514,7 @@ class App:
         """Leave the voice conversation, back to the typed box."""
         if not self.conversation:
             return
-        self.conversation = False
+        self.conversation = bridge.conversation = False
         self.badge.hide()
         if self.listener and not self.auto and not self.running:
             self.listener.enabled.clear()
@@ -1068,6 +1070,7 @@ class App:
                     except Exception as e:
                         result = self.q.put(("log", f"⚠ {e}"))
                     if result:
+                        memory.add_task(plain, "done")
                         self.m["action"] = time.perf_counter() - t0
                         self.q.put(("log", f"⚡ {result}"))
                         self.q.put(("log", "✔ " + t("quick_done", s=round(time.perf_counter() - t0, 1))))
@@ -1075,6 +1078,7 @@ class App:
                 ok = not action and macro.play(plain, steps, lambda m: self.q.put(("log", m)), stop,
                                 notify=lambda o: self.q.put(("overlay", {**o, "t": time.time()})))
                 if ok:
+                    memory.add_task(plain, "done")
                     self.q.put(("log", "✔ " + t("macro_done", s=round(time.perf_counter() - t0, 1))))
                 elif not stop.is_set():
                     o = bridge.pick(self.dry)

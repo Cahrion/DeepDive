@@ -1,4 +1,7 @@
 {
+ "log_learned": "Learned",
+ "log_remembered": "Will remember",
+ "log_forgot": "Forgot",
  "add_shortcut": "Add a shortcut to the desktop",
  "approve": "Approve",
  "recent": "Recent",
@@ -243,6 +246,37 @@
    "DeepDive, save the file to the desktop and close it.",
    "DeepDive, scroll down the page.",
    "DeepDive, where should I click to change the language?"
+  ],
+  "send": [
+   "send",
+   "post",
+   "publish",
+   "reply",
+   "comment",
+   "tweet",
+   "submit"
+  ],
+  "compose": [
+   "message",
+   "comment",
+   "reply",
+   "write a",
+   "add a comment",
+   "ask anything",
+   "prompt",
+   "chat",
+   "what's on your mind",
+   "start a post"
+  ],
+  "search": [
+   "search",
+   "address",
+   "url",
+   "find"
+  ],
+  "mail_body": [
+   "message body",
+   "email body"
   ]
  },
  "_stt_prompt": "DeepDive, close the Chrome tabs on the screen. Open Notepad and save it to the desktop. DeepDive, open the Pictures folder on the desktop."

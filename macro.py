@@ -70,6 +70,12 @@ def delete(task: str):
             _write(d)
 
 
+def _sends(name: str, g: dict) -> bool:
+    k = str(g.get("key", "")).lower()
+    enter = "\n" in g.get("text", "") if name == "type_text" else k.split("+")[-1].strip() in ("return", "enter")
+    return enter and "shift" not in k and bool(uia.enter_sends("ctrl" in k))
+
+
 def play(task: str, steps: list, log: Callable[[str], None], stop: threading.Event,
          notify: Callable[[dict], None] = lambda o: None) -> bool:
     """True = completed. False = a step failed (macro is deleted) or it was stopped."""
@@ -103,6 +109,8 @@ def play(task: str, steps: list, log: Callable[[str], None], stop: threading.Eve
                 finally:
                     time.sleep(0.1)
                     inj.unlink(missing_ok=True)
+            elif name in ("type_text", "press_key") and _sends(name, g):
+                raise RuntimeError("Enter would send here: needs approval")
             elif name == "type_text":
                 notify({"type": "type", "text": g.get("text", "")})
                 agent.apply("type", {"text": g.get("text", "")})

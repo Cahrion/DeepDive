@@ -9,6 +9,8 @@ tools-cache/
 final-text.txt
 .mcp-desktop.json
 macros.json
+memory.json
+*.tmp
 settings.json
 # names used by older (Turkish) versions
 modeller/

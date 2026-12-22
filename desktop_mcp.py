@@ -15,6 +15,7 @@ from pathlib import Path
 from mcp.server.mcpserver import Image, MCPServer
 
 import i18n
+import memory
 import uia
 from agent import Agent, Stopped
 
@@ -30,10 +31,12 @@ agent = Agent(log=lambda m: print(m, file=sys.stderr), dry=DRY, api=False)
 agent.jpeg = True
 agent.screen()  # make the scale ready
 uia.preload()  # Start menu app list
+uia._auto()  # import it now, not in a thread: it redirects stdout for a moment, which would swallow MCP replies
 
 _udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 OVERLAY_PORT = int(os.environ.get("DEEPDIVE_PORT", "47711"))
 _last_approval = [0.0]
+ENTER_KEYS = {"return", "enter", "kp_enter", "numpadenter"}
 APPROVAL_VALID_S = 30  # after request_approval, a risky button may be clicked within this time
 
 
@@ -137,6 +140,19 @@ def _risk_check(x: int, y: int) -> str | None:
     return None
 
 
+def _enter_check(ctrl: bool = False) -> str | None:
+    """The same for Enter: in a chat or comment box it sends, just like clicking the button."""
+    if DRY or _t.time() - _last_approval[0] < APPROVAL_VALID_S:
+        return None
+    what = uia.enter_sends(ctrl)
+    if what:
+        _log(blocked=what, key="Return")
+        return (f"RISKY: pressing Enter here (“{what}”) looks like it would send. I did not do this step. "
+                "Call request_approval first, with the text and the recipient in the description; if it returns 'approved', "
+                "repeat the same step. If you only want a line break, use shift+Return.")
+    return None
+
+
 @server.tool(description="Takes a screenshot. Call it after each action to see the result.")
 def screenshot() -> Image:
     if STOP.exists():
@@ -196,11 +212,17 @@ def scroll(x: int, y: int, direction: str = "down", amount: int = 3) -> str:
 
 @server.tool(description="Types text into the focused field (any language/characters, does not use the clipboard). \\n is pressed as Enter.")
 def type_text(text: str) -> str:
+    if "\n" in text and (risk := _enter_check()):
+        return risk
     return _do("type", {"text": text})
 
 
 @server.tool(description="Presses a key or combination: 'Return', 'Tab', 'Escape', 'ctrl+s', 'alt+Tab', 'super'. repeat: 1-100.")
 def press_key(key: str, repeat: int = 1) -> str:
+    parts = [p.strip().lower() for p in key.split("+")]
+    if parts[-1] in ENTER_KEYS and not {"shift", "alt"} & set(parts) and (
+            risk := _enter_check(bool({"ctrl", "control"} & set(parts)))):
+        return risk
     return _do("key", {"text": key, "repeat": max(1, min(repeat, 100))})
 
 
@@ -365,6 +387,24 @@ def ask_user(question: str) -> str:
         return STOP_MSG
     _log(answer=answer)
     return f"The user's answer: {answer}" if answer else "The user did not answer; finish without doing the task and say what you asked."
+
+
+@server.tool(description="Remembers how a name (person, site, product, account) is written, so speech recognition gets it right next time. "
+             "Call it when the user corrects or spells a misheard name. heard: what the recognizer wrote, if known.")
+def learn_word(correct: str, heard: str = "") -> str:
+    return "learned" if memory.learn_word(correct, heard) else "not saved: give one short name"
+
+
+@server.tool(description="Remembers a lasting fact the user told you (e.g. 'The user's Instagram account is …') for later conversations. "
+             "One short sentence in the user's language. No passwords, card or ID numbers; nothing that only stands on the screen.")
+def remember(note: str) -> str:
+    return "remembered" if memory.remember(note) else "not saved: too short, or it looks like a secret"
+
+
+@server.tool(description="Forgets remembered facts and names that contain this text, when the user asks for it.")
+def forget(text: str) -> str:
+    gone = memory.forget(text)
+    return "forgotten: " + "; ".join(gone) if gone else "nothing like that was remembered"
 
 
 @server.tool(description="Marks a place on the screen WITHOUT clicking (glowing ring/frame + short label) to show the user: "

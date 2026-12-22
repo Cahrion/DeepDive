@@ -1,4 +1,7 @@
 {
+ "log_learned": "Appris",
+ "log_remembered": "À retenir",
+ "log_forgot": "Oublié",
  "add_shortcut": "Ajouter un raccourci sur le bureau",
  "approve": "Approuver",
  "recent": "Récents",
@@ -270,6 +273,26 @@
    "DeepDive, enregistre le fichier sur le bureau et ferme-le.",
    "DeepDive, fais défiler la page vers le bas.",
    "DeepDive, où dois-je cliquer pour changer la langue ?"
+  ],
+  "send": [
+   "envoyer",
+   "publier",
+   "répondre",
+   "commenter"
+  ],
+  "compose": [
+   "message",
+   "commentaire",
+   "réponse",
+   "répondre"
+  ],
+  "search": [
+   "rechercher",
+   "recherche",
+   "adresse"
+  ],
+  "mail_body": [
+   "corps du message"
   ]
  },
  "_stt_prompt": "DeepDive, ferme les onglets Chrome à l'écran. Ouvre le Bloc-notes et enregistre-le sur le bureau. DeepDive, ouvre le dossier Images sur le bureau."

@@ -1,4 +1,7 @@
 {
+ "log_learned": "Aprendido",
+ "log_remembered": "Vai lembrar",
+ "log_forgot": "Esquecido",
  "add_shortcut": "Adicionar um atalho à área de trabalho",
  "approve": "Aprovar",
  "recent": "Recentes",
@@ -292,6 +295,28 @@
    "DeepDive, salva o arquivo na área de trabalho e fecha.",
    "DeepDive, rola a página para baixo.",
    "DeepDive, onde eu clico para mudar o idioma?"
+  ],
+  "send": [
+   "enviar",
+   "publicar",
+   "postar",
+   "responder",
+   "comentar"
+  ],
+  "compose": [
+   "mensagem",
+   "comentário",
+   "resposta",
+   "responder"
+  ],
+  "search": [
+   "pesquisar",
+   "buscar",
+   "pesquisa",
+   "endereço"
+  ],
+  "mail_body": [
+   "corpo da mensagem"
   ]
  },
  "_stt_prompt": "DeepDive, fecha as abas do Chrome na tela. Abre o Bloco de Notas e salva na área de trabalho. DeepDive, abre a pasta Imagens na área de trabalho."

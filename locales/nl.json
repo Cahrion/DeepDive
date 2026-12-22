@@ -1,4 +1,7 @@
 {
+ "log_learned": "Geleerd",
+ "log_remembered": "Onthouden",
+ "log_forgot": "Vergeten",
  "add_shortcut": "Snelkoppeling op het bureaublad zetten",
  "approve": "Goedkeuren",
  "recent": "Recent",
@@ -270,6 +273,25 @@
    "DeepDive, sla het bestand op het bureaublad op en sluit het.",
    "DeepDive, scrol naar beneden op de pagina.",
    "DeepDive, waar moet ik klikken om de taal te wijzigen?"
+  ],
+  "send": [
+   "verzenden",
+   "versturen",
+   "plaatsen",
+   "beantwoorden",
+   "reageren"
+  ],
+  "compose": [
+   "bericht",
+   "reactie",
+   "antwoord"
+  ],
+  "search": [
+   "zoeken",
+   "adres"
+  ],
+  "mail_body": [
+   "berichttekst"
   ]
  },
  "_stt_prompt": "DeepDive, sluit de Chrome-tabbladen op het scherm. Open Kladblok en sla het op het bureaublad op. DeepDive, open de map Afbeeldingen op het bureaublad."

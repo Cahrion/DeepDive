@@ -27,7 +27,9 @@ Rules:
 - "_words" is vocabulary for voice control, not a translation of English words one by one:
   stop: words a speaker says to stop the agent; exit: phrases to leave voice conversation; yes / no: ways to answer
   an approval question; risky: button labels for irreversible actions (send, delete, buy, pay, publish…) as they
-  appear on screen in {lang}; apps: common {lang} names of Windows apps mapped to the same commands as in English
+  appear on screen in {lang}; send: labels of send/post/reply buttons; compose: words in the hint of message and
+  comment boxes; search: words in the hint of search and address boxes; mail_body: name of the body field of an e-mail;
+  apps: common {lang} names of Windows apps mapped to the same commands as in English
   examples (notepad, calc, mspaint, cmd, explorer, ms-settings:, control, taskmgr, ms-screenclip:, outlookcal:);
   hotwords: frequent {lang} words for desktop commands; hallucinations: stock phrases Whisper invents on silence in
   {lang} (lowercase, with final punctuation); test_sentences: 12 natural spoken commands that start with "DeepDive,".
@@ -46,7 +48,7 @@ def check(en: dict, out: dict) -> list[str]:
         if isinstance(v, str) and isinstance(out.get(k), str) and placeholders(v) != placeholders(out[k]):
             errors.append(f"placeholders differ in {k}")
     words = out.get("_words", {})
-    for k in ("stop", "exit", "yes", "no", "risky", "hotwords", "test_sentences"):
+    for k in ("stop", "exit", "yes", "no", "risky", "send", "compose", "search", "hotwords", "test_sentences"):
         if not isinstance(words.get(k), list) or not words[k]:
             errors.append(f"_words.{k} empty")
     if not isinstance(words.get("apps"), dict):

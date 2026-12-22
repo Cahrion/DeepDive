@@ -1,4 +1,7 @@
 {
+ "log_learned": "Imparato",
+ "log_remembered": "Ricorderà",
+ "log_forgot": "Dimenticato",
  "add_shortcut": "Aggiungi un collegamento sul desktop",
  "approve": "Approva",
  "recent": "Recenti",
@@ -267,6 +270,26 @@
    "DeepDive, salva il file sul desktop e chiudilo.",
    "DeepDive, scorri la pagina verso il basso.",
    "DeepDive, dove devo cliccare per cambiare la lingua?"
+  ],
+  "send": [
+   "invia",
+   "pubblica",
+   "rispondi",
+   "commenta"
+  ],
+  "compose": [
+   "messaggio",
+   "commento",
+   "risposta",
+   "rispondi"
+  ],
+  "search": [
+   "cerca",
+   "ricerca",
+   "indirizzo"
+  ],
+  "mail_body": [
+   "corpo del messaggio"
   ]
  },
  "_stt_prompt": "DeepDive, chiudi le schede di Chrome sullo schermo. Apri Blocco note e salvalo sul desktop. DeepDive, apri la cartella Immagini sul desktop."

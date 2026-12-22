@@ -1,4 +1,7 @@
 {
+ "log_learned": "Öğrendi",
+ "log_remembered": "Aklında tutacak",
+ "log_forgot": "Unuttu",
  "add_shortcut": "Masaüstüne kısayol ekle",
  "approve": "Onayla",
  "recent": "Son komutlar",
@@ -263,6 +266,36 @@
    "DeepDive, dosyayı masaüstüne kaydet ve kapat.",
    "DeepDive, sayfayı aşağı kaydır.",
    "DeepDive, dili değiştirmek için nereye basmalıyım?"
+  ],
+  "send": [
+   "gönder",
+   "yayınla",
+   "paylaş",
+   "yanıtla",
+   "yorum yap",
+   "ilet"
+  ],
+  "compose": [
+   "mesaj",
+   "ileti",
+   "yorum",
+   "yorum ekle",
+   "yanıt",
+   "cevap",
+   "yanıtla",
+   "bir şeyler yaz",
+   "ne düşünüyorsun",
+   "gönderi"
+  ],
+  "search": [
+   "ara",
+   "arama",
+   "adres",
+   "bul"
+  ],
+  "mail_body": [
+   "ileti gövdesi",
+   "mesaj gövdesi"
   ]
  },
  "_stt_prompt": "DeepDive, ekrandaki Chrome sekmelerini kapat. Not Defteri'ni aç ve masaüstüne kaydet. DeepDive, masaüstündeki resimler klasörünü aç. Hesap Makinesi'ni ve Dosya Gezgini'ni aç."

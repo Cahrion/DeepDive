@@ -1,4 +1,7 @@
 {
+ "log_learned": "Dipelajari",
+ "log_remembered": "Akan diingat",
+ "log_forgot": "Dilupakan",
  "add_shortcut": "Tambahkan pintasan ke desktop",
  "approve": "Setujui",
  "recent": "Terbaru",
@@ -279,6 +282,28 @@
    "DeepDive, simpan file ke desktop lalu tutup.",
    "DeepDive, gulir halaman ke bawah.",
    "DeepDive, aku harus klik di mana untuk ganti bahasa?"
+  ],
+  "send": [
+   "kirim",
+   "posting",
+   "terbitkan",
+   "balas",
+   "komentari"
+  ],
+  "compose": [
+   "pesan",
+   "komentar",
+   "balasan",
+   "balas"
+  ],
+  "search": [
+   "cari",
+   "telusuri",
+   "penelusuran",
+   "alamat"
+  ],
+  "mail_body": [
+   "isi pesan"
   ]
  },
  "_stt_prompt": "DeepDive, tutup tab Chrome di layar. Buka Notepad dan simpan ke desktop. DeepDive, buka folder Gambar di desktop."
