@@ -83,6 +83,7 @@
  "auto_off": "Auto-listening off",
  "done_listening": "Done — listening (say “exit” to leave)",
  "macro": "macro",
+ "quick_done": "Done ({s} s, no AI used)",
  "macro_done": "Done (macro, {s} s, no AI used)",
  "setup": "setup",
  "welcome": "Welcome to DeepDive",
@@ -124,6 +125,18 @@
  "wake_ok": "It already hears “DeepDive” correctly.",
  "what_i_heard": "What I heard",
  "_words": {
+  "unfinished": [
+   "and",
+   "but",
+   "or",
+   "then",
+   "the",
+   "a",
+   "an",
+   "to",
+   "with",
+   "my"
+  ],
   "stop": [
    "stop",
    "cancel",

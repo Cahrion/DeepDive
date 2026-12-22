@@ -21,8 +21,6 @@ def build(frames: int) -> Path:
     half = frames // 2
     m = onnx.load(str(DIR / "encoder_model_fp16.onnx"))
     g = m.graph
-    g.input[0].type.tensor_type.shape.dim[2].dim_value = frames
-    g.output[0].type.tensor_type.shape.dim[1].dim_value = half
     for vi in list(g.value_info) + list(g.input) + list(g.output):
         for d in vi.type.tensor_type.shape.dim:
             if d.HasField("dim_value"):
@@ -30,6 +28,9 @@ def build(frames: int) -> Path:
                     d.dim_value = frames
                 elif d.dim_value == 1500:
                     d.dim_value = half
+    # after the loop: with frames=1500 the loop would halve them a second time
+    g.input[0].type.tensor_type.shape.dim[2].dim_value = frames
+    g.output[0].type.tensor_type.shape.dim[1].dim_value = half
     for i, init in enumerate(g.initializer):
         if init.name == "embed_positions.weight":
             v = numpy_helper.to_array(init)[:half]

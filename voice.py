@@ -35,7 +35,9 @@ def _default_backend() -> str:
 
 
 BACKEND = os.environ.get("SKYDIVE_STT") or _default_backend()  # cpu | cpu1 (greedy) | dml (GPU)
-SILENCE_S = float(os.environ.get("SKYDIVE_SILENCE", "0.6"))  # silence that ends an utterance
+# Silence that ends an utterance. On the GPU, transcription already starts after 0.3 s of silence and its text is ready
+# at ~0.86 s, so waiting 0.75 s instead of 0.6 s costs nothing and cuts people off less often.
+SILENCE_S = float(os.environ.get("SKYDIVE_SILENCE") or ("0.75" if BACKEND == "dml" else "0.6"))
 SAVE = os.environ.get("SKYDIVE_SAVE_AUDIO") == "1"  # write every utterance to logs/audio (benchmarks; stays local)
 
 
@@ -318,7 +320,10 @@ class Transcriber:
             initial_prompt=previous or stt_prompt(),
             hotwords=hotwords(),
         )
-        text = " ".join(p.text.strip() for p in segments).strip()
+        segments = [p for p in segments if p.avg_logprob >= MIN_LOGPROB]
+        text = clean_tail(" ".join(p.text.strip() for p in segments))
+        if text and from_prompt(text) and min(p.avg_logprob for p in segments) < -0.35:
+            text = ""  # an echo of the prompt; a second pass to verify it would take too long on the CPU
         self.last_duration = time.time() - t
         return text
 
@@ -413,20 +418,42 @@ def split_wake(text: str) -> tuple[bool, str]:
 HALLUCINATIONS = {"", "thank you.", "thanks for watching!", "thank you for watching.", "please subscribe."}
 
 
-def _prompt_echo(text: str) -> bool:
-    """Whisper sometimes "hears" its own example prompt on silence ("DeepDive, open Calculator" -> runs it)."""
-    import difflib
+MIN_LOGPROB = float(os.environ.get("SKYDIVE_MIN_LOGPROB", "-1.2"))  # real speech: -0.03..-0.9, room noise: -1.3..-2.3
+
+
+def _folded_stock() -> set[str]:
     import uia
-    t = uia.fold(split_wake(text)[1] or text)
-    if len(t) < 4:
-        return False
-    sentences = [uia.fold(split_wake(x)[1] or x) for x in re.split(r"(?<=[.!?])\s+", stt_prompt())]
-    return any(x and (t in x or difflib.SequenceMatcher(None, t, x).ratio() > 0.85) for x in sentences)
+    return {uia.fold(h) for h in HALLUCINATIONS | set(i18n.words("hallucinations"))}
+
+
+def from_prompt(text: str) -> bool:
+    """Every word also appears in the example prompt. On noise Whisper "hears" pieces of it ("open Calculator"), but the
+    same words can be a real command, so the caller has to verify them against the audio."""
+    import uia
+    words = uia.fold(split_wake(text)[1] or text).split()
+    return bool(words) and set(words) <= set(uia.fold(stt_prompt()).split())
+
+
+def clean_tail(text: str) -> str:
+    """Drops stock phrases Whisper appends when an utterance ends in silence, and sentences repeated in a loop."""
+    import uia
+    stock = _folded_stock()
+    parts = [x for x in re.split(r"(?<=[.!?…])\s+", text.strip()) if x]
+    while parts and (uia.fold(parts[-1]) in stock
+                     or (len(parts) > 2 and uia.fold(parts[-1]) == uia.fold(parts[-2]) == uia.fold(parts[-3]))):
+        parts.pop()
+    return " ".join(parts)
 
 
 def is_noise(text: str) -> bool:
-    """Stock phrases Whisper invents on silence (per language: locale _words.hallucinations) or an echo of its prompt."""
+    """Stock phrases Whisper invents on silence (per language: locale _words.hallucinations), "AAAAAA!" or nothing."""
     import uia
     m = uia.fold(text)
-    return (m in {uia.fold(h) for h in HALLUCINATIONS | set(i18n.words("hallucinations"))}
-            or len(re.sub(r"\W", "", m)) < 2 or _prompt_echo(text))
+    return (m in _folded_stock() or len(re.sub(r"\W", "", m)) < 2 or bool(re.fullmatch(r"(\w)\1{3,}", m)))
+
+
+def unfinished(text: str) -> bool:
+    """The sentence stops at a word that needs a continuation ("open Notepad and"): the user is still thinking."""
+    import uia
+    words = uia.fold(text).split()
+    return len(words) > 1 and words[-1] in {uia.fold(w) for w in i18n.words("unfinished")}

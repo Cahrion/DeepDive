@@ -21,6 +21,9 @@ PROVIDER = os.environ.get("SKYDIVE_DML_PROVIDER", "DmlExecutionProvider")
 SHORT_FRAMES = int(os.environ.get("SKYDIVE_SHORT_FRAMES", "1000"))
 
 
+NO_PROMPT = "\0"  # transcribe without the example sentence (checks whether a text is only an echo of it)
+
+
 def _repeat(seq: list[int], min_len: int = 3) -> int:
     """If the end of the sequence repeats itself (…ABCABC) returns the period, else 0."""
     n = len(seq)
@@ -28,6 +31,11 @@ def _repeat(seq: list[int], min_len: int = 3) -> int:
         if seq[-d:] == seq[-2 * d:-d]:
             return d
     return 0
+
+
+def _log_softmax(x: np.ndarray) -> np.ndarray:
+    m = float(x.max())
+    return x - m - np.log(np.exp(x - m).sum())
 
 
 class OnnxTranscriber:
@@ -40,6 +48,8 @@ class OnnxTranscriber:
         self.error = None
         self.enc = None
         self.last_duration = 0.0
+        self.last_logprob = 0.0  # mean log probability of the last piece's tokens
+        self.last_no_speech = 0.0
 
     def load(self):
         with self._lock:
@@ -83,6 +93,7 @@ class OnnxTranscriber:
                 self.eot = t("<|endoftext|>")
                 self.suppress = set(gc.get("suppress_tokens", [])) | {t("<|startoftranscript|>"), t("<|startofprev|>"),
                                                                      t("<|nocaptions|>") or -1}
+                self.no_speech_id = t("<|nospeech|>") or t("<|nocaptions|>")
                 self.begin_suppress = set(gc.get("begin_suppress_tokens", []))
                 self.ts_begin = t("<|0.00|>") or 50365
                 self.in_types = {i.name: i.type for i in self.enc.get_inputs()}
@@ -131,9 +142,18 @@ class OnnxTranscriber:
             parts = []
             for piece in self._split(audio):
                 text = self._transcribe(piece, " ".join(parts)[-200:] or prev, prompt)
-                if text:
+                if text and self._real(piece, text):
                     parts.append(text)
-            return " ".join(parts)
+            return voice.clean_tail(" ".join(parts))
+
+    def _real(self, piece: np.ndarray, text: str) -> bool:
+        """False if the text was invented on noise."""
+        if self.last_logprob < voice.MIN_LOGPROB or voice.is_noise(text):
+            return False
+        if self.last_logprob < -0.2 and voice.from_prompt(text):  # an echo of the prompt? decode again without it
+            import uia
+            return uia.similarity(self._transcribe(piece, "", NO_PROMPT, reuse=True), text) >= 0.5
+        return True
 
     def _split(self, audio: np.ndarray) -> list[np.ndarray]:
         """Pieces that fit the short window, cut at the quietest 30 ms frame in the last part of each window."""
@@ -151,10 +171,7 @@ class OnnxTranscriber:
             pieces.append(audio)
         return pieces
 
-    def _transcribe(self, audio: np.ndarray, prev: str, prompt: str | None) -> str:
-        if self.enc is None:
-            raise RuntimeError(f"Could not load the ONNX model: {self.error}")
-        t0 = time.perf_counter()
+    def _encode(self, audio: np.ndarray):
         audio = audio / max(1e-4, float(np.abs(audio).max())) * 0.9
         enc, frames = self._encoder(len(audio))
         self.last_frames = frames
@@ -166,11 +183,20 @@ class OnnxTranscriber:
         be.bind_cpu_input(name, f.astype(self._dt(self.in_types[name])))
         be.bind_output(enc.get_outputs()[0].name, device)
         enc.run_with_iobinding(be)
-        hidden = be.get_outputs()[0]
+        self._hidden = be.get_outputs()[0], device
+
+    def _transcribe(self, audio: np.ndarray, prev: str, prompt: str | None, reuse: bool = False) -> str:
+        """reuse=True: same audio as the previous call, keep its encoder output."""
+        if self.enc is None:
+            raise RuntimeError(f"Could not load the ONNX model: {self.error}")
+        t0 = time.perf_counter()
+        if not reuse:
+            self._encode(audio)
+        hidden, device = self._hidden
         self.encoder_duration = time.perf_counter() - t0
 
         prompt_ids = []
-        p = prev or prompt or voice.stt_prompt()
+        p = "" if prompt == NO_PROMPT else prev or prompt or voice.stt_prompt()
         if p:
             prompt_ids = [self.prev] + self.tok.encode(" " + p.strip(), add_special_tokens=False).ids[-200:]
         seq = prompt_ids + self.prefix
@@ -184,7 +210,11 @@ class OnnxTranscriber:
         out = dict(zip(self.dec_out, b.get_outputs()))
         past = {n.replace("present", "past_key_values"): v for n, v in out.items() if n.startswith("present")}
         generated: list[int] = []
-        logit = out["logits"].numpy()[0, -1].astype(np.float32)
+        first = out["logits"].numpy()[0].astype(np.float32)
+        logit = first[-1]
+        if self.no_speech_id is not None:  # probability that this piece holds no speech, read at <|startoftranscript|>
+            self.last_no_speech = float(np.exp(_log_softmax(first[len(prompt_ids)])[self.no_speech_id]))
+        logprobs: list[float] = []
         max_tokens = min(200, int(len(audio) / 16000 * 12) + 12)  # ~12 tokens/s: do not run on forever if the end token is missed
         for step in range(max_tokens):
             logit[list(self.suppress)] = -np.inf
@@ -192,6 +222,7 @@ class OnnxTranscriber:
             if step == 0:
                 logit[list(self.begin_suppress)] = -np.inf
             nxt = int(np.argmax(logit))
+            logprobs.append(float(_log_softmax(logit)[nxt]))
             if nxt == self.eot:
                 break
             generated.append(nxt)
@@ -216,5 +247,6 @@ class OnnxTranscriber:
                     past[n.replace("present", "past_key_values")] = v
             logit = out["logits"].numpy()[0, -1].astype(np.float32)
         text = self.tok.decode(generated, skip_special_tokens=True).strip()
+        self.last_logprob = float(np.mean(logprobs)) if logprobs else 0.0
         self.last_duration = time.perf_counter() - t0
         return text

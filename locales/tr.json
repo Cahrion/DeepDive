@@ -83,6 +83,7 @@
  "auto_off": "Otomatik dinleme kapalı",
  "done_listening": "Bitti — dinliyorum (çıkmak için “çıkış” de)",
  "macro": "makro",
+ "quick_done": "Bitti ({s} sn, yapay zekâ kullanılmadı)",
  "macro_done": "Bitti (makro, {s} sn, yapay zekâ kullanılmadı)",
  "setup": "kurulum",
  "welcome": "DeepDive'a hoş geldin",
@@ -124,6 +125,16 @@
  "wake_ok": "“DeepDive” sözünü zaten doğru duyuyor.",
  "what_i_heard": "Duyduklarım",
  "_words": {
+  "unfinished": [
+   "ve",
+   "veya",
+   "ama",
+   "fakat",
+   "sonra",
+   "ile",
+   "için",
+   "bir"
+  ],
   "stop": [
    "dur",
    "durdur",

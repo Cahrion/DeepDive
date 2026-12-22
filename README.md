@@ -106,7 +106,7 @@ Speech models are downloaded to `models/` on first use (~1.6 GB). Run `start.bat
 ### Voice
 
 - **“DeepDive, …”** – the microphone listens all the time; a sentence that starts with the wake word becomes a task and
-  is sent when you stop talking (0.6 s of silence).
+  is sent when you stop talking (0.75 s of silence).
 - **Voice conversation** – after one “DeepDive, …” the conversation stays open and later commands need no wake word.
   Say “exit” (or “that's all”, “switch to typing”), click 🎙, or type and press Enter to leave it.
 - **Ctrl+Shift+Space** – speak one command without the wake word.
@@ -178,7 +178,7 @@ sequenceDiagram
     participant O as overlay.py
     U->>V: "DeepDive, open Notepad"
     V-->>O: live transcript (Vosk)
-    V->>A: speech ended (0.6 s silence)
+    V->>A: speech ended (0.75 s silence)
     par
         A->>A: capture screenshot
     and
@@ -204,6 +204,7 @@ DeepDive/
 ├── agent.py             Screenshots, coordinate mapping, fast SendInput clicks/typing; standalone API agent
 ├── uia.py               Windows UI Automation: open apps/URLs, find elements by name, risky-button check
 ├── reflex.py            Watches a screen region and clicks the moment it changes
+├── quick.py             Everyday commands done locally without AI (volume, windows, scrolling, opening apps)
 ├── macro.py             Records coordinate-free successful tasks and replays them without AI
 ├── intervention.py      Detects user input during a task, releases held keys
 ├── countdown.py         5-second cancellable countdown before risky steps
@@ -308,13 +309,13 @@ flowchart LR
     B -->|speaking| C[Vosk small model<br/>live text every 0.25 s]
     C -->|stop word| X[Stop task]
     B -->|0.3 s pause| D[Early Whisper run<br/>GPU only]
-    B -->|0.6 s silence| E[Final Whisper<br/>large-v3-turbo]
+    B -->|0.75 s silence| E[Final Whisper<br/>large-v3-turbo]
     D -.reused if speech ended.-> F
     E --> F[Wake word split<br/>noise filter]
     F --> G[Task]
 ```
 
-- **Endpointing** – an energy threshold above a self-adjusting noise floor; 0.6 s of silence ends an utterance.
+- **Endpointing** – an energy threshold above a self-adjusting noise floor; 0.75 s (0.6 s without a GPU) of silence ends an utterance; after "and", "but" … it waits for the rest.
 - **Live text** – a Vosk model for the current language (downloaded automatically) gives instant partial text, used for
   the on-screen transcript and for catching stop words while a task runs.
 - **Final text** – Whisper `large-v3-turbo`:
@@ -377,11 +378,12 @@ DeepDive acts with your mouse and keyboard, so safety is layered rather than lef
 
 | Stage | Typical |
 |---|---|
-| Speech end detected | 0.6 s after you stop |
+| Speech end detected | 0.75 s after you stop (0.6 s without a GPU) |
 | Final transcription (GPU, short window) | ≈ 0.56 s |
 | Screenshot (capture + scale + JPEG) | captured in parallel with transcription |
 | Claude Code start-up | 0 s (warm sessions) |
 | Opening an app | 2–3 model turns with `open_app` instead of ~7 with pixel clicks |
+| Quick command (volume, window, open an app) | ≈ 1 s after you stop talking, no AI call |
 | Repeated command (macro) | ≈ 1–2 s, no AI call |
 | Reflex click after a screen change | ≈ 20 ms polling, no model round trip |
 
@@ -420,7 +422,7 @@ Environment variables for advanced use:
 | `SKYDIVE_MACRO` | `1` | `0` disables macro recording/replay |
 | `SKYDIVE_STT` | auto | `dml` (GPU) / `cpu` / `cpu1` (greedy) |
 | `SKYDIVE_VOICE_MODEL` | `large-v3-turbo` | Whisper model for the CPU backend |
-| `SKYDIVE_SILENCE` | `0.6` | Seconds of silence that end an utterance |
+| `SKYDIVE_SILENCE` | `0.75` (GPU) / `0.6` | Seconds of silence that end an utterance |
 | `SKYDIVE_SHORT_FRAMES` | on | `0` uses the full 30 s Whisper encoder |
 | `SKYDIVE_SPECULATIVE` | `0` | `1` sends a draft while you are still speaking (no measured gain) |
 | `SKYDIVE_SAVE_AUDIO` | `0` | `1` saves every utterance to `logs/audio` |

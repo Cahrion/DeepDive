@@ -27,6 +27,7 @@ import icons  # noqa: E402
 import intervention  # noqa: E402
 import logo  # noqa: E402
 import macro  # noqa: E402
+import quick  # noqa: E402
 import setup_wizard  # noqa: E402
 import uia  # noqa: E402
 from overlay import GREEN as O_GREEN, YELLOW as O_YELLOW, Overlay  # noqa: E402
@@ -116,6 +117,8 @@ class App:
         self.question_port = None  # if DeepDive asked a question: where the answer goes
         self.m: dict = {}          # stage timings of this task
         self._agent = None
+        self._transcribing = False
+        self._held = None          # (text, forced): unfinished sentence waiting for its continuation
         self.spec = None           # task sent early (before speech ended)
         self._spec_lock = threading.Lock()
         self._voice_running = False
@@ -215,6 +218,7 @@ class App:
                 self.listener = None
                 self.root.after(500, lambda h=str(e): self.write(f"⚠ {t('mic_failed')}: {h}"))
         threading.Thread(target=self._udp_listen, daemon=True).start()
+        uia.preload()  # Start menu list for quick commands
         bridge.warm(dry)  # get the Claude Code sessions ready in advance
         keyboard.on_press_key("esc", self._esc, suppress=False)
         r.after(40, self._process)
@@ -430,6 +434,7 @@ class App:
         if not self.running:
             self.m = {"speech_end": d.last_voice_t, "end_decided": d.end_t, "audio_s": len(rec) / 16000}
         self.q.put(("transcribing", None))
+        self._transcribing = True
         if not self.running:
             threading.Thread(target=self._prepare_screen, daemon=True).start()  # in parallel with STT
         try:
@@ -444,7 +449,10 @@ class App:
         except Exception as e:
             self.q.put(("log", f"⚠ {e}"))
             text = ""
+        if forced and not text:
+            text = "…"  # a sound was heard but no words: "say it again" instead of silence
         self.q.put(("voice_text", (text, forced)))
+        self._transcribing = False
 
     def _prepare_screen(self):
         """Grab the screen as soon as speech ends (alongside STT); it is sent with the task."""
@@ -541,7 +549,34 @@ class App:
             self.m["model"] = dict(s["session"].metrics)
             self.q.put(("finished", None))
 
-    def _voice_text(self, text: str, forced: bool):
+    HOLD_MS = 1800
+
+    def _hold(self, text: str, forced: bool):
+        """The sentence stopped at "and", "but" …: keep listening and join it with what comes next."""
+        self._held = held = (text, forced)
+        self.listener.enabled.set()
+        self.overlay.listening()
+
+        def expire():
+            if self._held is not held:  # the continuation arrived
+                return
+            if self.listener.speaking or self._transcribing:
+                return self.root.after(200, expire)
+            self._held = None
+            self._voice_text(text, forced, final=True)
+        self.root.after(self.HOLD_MS, expire)
+
+    def _voice_text(self, text: str, forced: bool, final: bool = False):
+        if self._held:
+            (first, first_forced), self._held = self._held, None
+            forced = forced or first_forced
+            if text and not voice.is_noise(text):
+                text = f"{first.rstrip(' .,…')} {text}"
+            else:  # only noise followed: go on with what there is
+                text, final = first, True
+        if (not final and self.listener and (not self.running or self.question_port) and voice.unfinished(text)
+                and (forced or self.conversation or self.question_port or voice.split_wake(text)[0])):
+            return self._hold(text, forced)
         s = self.spec
         if s and not s["confirmed"]:
             self.spec = None
@@ -807,6 +842,9 @@ class App:
         self._ready_screen = None
         self._prepare_task(voiced)
 
+        action = None if self.dry else quick.find(plain)
+        if action:
+            return self._play_macro(plain, [], task, screen, action)
         steps = None if self.dry else macro.find(plain)
         if steps:
             return self._play_macro(plain, steps, task, screen)
@@ -849,16 +887,30 @@ class App:
         if self.listener:
             self.listener.enabled.set()  # while running, always listen for "stop"
 
-    def _play_macro(self, plain: str, steps: list, task: str, screen):
-        """Play a saved macro without AI; if it fails, give the same task to DeepDive."""
+    def _play_macro(self, plain: str, steps: list, task: str, screen,
+                    action: tuple[str, str] | None = None):
+        """Do a quick command or play a saved macro without AI; if it fails, give the same task to DeepDive."""
         stop = threading.Event()
         self._macro_stop = stop
-        self.write(f"▶ {plain}  ⚡ {t('macro')}")
+        self.write(f"▶ {plain}  ⚡" + ("" if action else f" {t('macro')}"))
         t0 = time.perf_counter()
+        note = ("A quick local attempt did not work; look at the current screen and do the task." if action else
+                "A saved macro stopped halfway; look at the current screen and finish the task.")
 
         def work():
             try:
-                ok = macro.play(plain, steps, lambda m: self.q.put(("log", m)), stop,
+                if action:
+                    self.m.update(send=t0, send_wall=time.time())
+                    try:
+                        result = quick.run(*action)
+                    except Exception as e:
+                        result = self.q.put(("log", f"⚠ {e}"))
+                    if result:
+                        self.m["action"] = time.perf_counter() - t0
+                        self.q.put(("log", f"⚡ {result}"))
+                        self.q.put(("log", "✔ " + t("quick_done", s=round(time.perf_counter() - t0, 1))))
+                        return
+                ok = not action and macro.play(plain, steps, lambda m: self.q.put(("log", m)), stop,
                                 notify=lambda o: self.q.put(("overlay", {**o, "t": time.time()})))
                 if ok:
                     self.q.put(("log", "✔ " + t("macro_done", s=round(time.perf_counter() - t0, 1))))
@@ -866,7 +918,7 @@ class App:
                     o = bridge.pick(self.dry)
                     self.m["send"] = time.perf_counter()
                     self.m["send_wall"] = time.time()
-                    o.run(task + "\n\n(A saved macro stopped halfway; look at the current screen and finish the task.)",
+                    o.run(f"{task}\n\n({note})",
                           lambda m: self.q.put(("log", m)), lambda p: setattr(self, "process", p),
                           on_first=lambda m: self.q.put(("first", m)), macro_key=plain,
                           on_answer=lambda m: self.q.put(("answer", m)))
