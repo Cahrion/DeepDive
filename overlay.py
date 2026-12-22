@@ -9,6 +9,8 @@ import os
 import time
 import tkinter as tk
 
+from PIL import Image, ImageDraw, ImageTk
+
 import i18n
 import logo
 
@@ -84,6 +86,8 @@ class Overlay:
         self.levels = [0.0] * 18
         self.center_mode = None   # None | "listening" | "understanding": live logo in voice mode
         self.center_text = ""
+        self.center_open = 0.0    # 0..1: capsule opening animation
+        self.bars = [0.0] * 17    # smoothed wave heights, from the logo outward
         self._idle_drawn = False
         self.info_until = 0.0
 
@@ -274,28 +278,55 @@ class Overlay:
                       fill=mix(KEY, TEXT, a), font=font)
 
     def _center(self, c, t):
-        """Voice mode: logo at the top center in its own circle; below it, a separate capsule with the status only."""
+        """Voice mode: one capsule at the top center. The logo floats in the middle and the user's voice runs outward
+        from it as a mirrored wave; while understanding, a light sweeps through the bars instead."""
         if not self.center_mode:
+            self.center_open = 0.0
             return
-        cx = self.sw / 2
-        size, top = 84, 12
-        c.create_oval(cx - size / 2, top, cx + size / 2, top + size, fill=PILL_BG, outline="")
+        self.center_open += (1.0 - self.center_open) * 0.25
+        listening = self.center_mode == "listening"
+        n = len(self.bars)
+        recent = self.levels[::-1]  # newest first: sound leaves the logo and travels outward
+        for i in range(n):
+            if listening:
+                idle = 0.07 + 0.05 * math.sin(t * 2.6 - i * 0.55)  # quiet: slow breathing, so it never looks frozen
+                texture = 0.72 + 0.28 * math.sin(i * 2.4 + t * 7)  # neighbours differ, so loud speech is not a solid block
+                goal = max(idle, recent[min(i, len(recent) - 1)] * (1 - 0.6 * i / n) * texture)
+            else:
+                goal = 0.10 + 0.32 * max(0.0, math.sin(t * 5.5 - i * 0.6)) ** 3
+            self.bars[i] += (goal - self.bars[i]) * (0.55 if goal > self.bars[i] else 0.18)  # fast up, soft down
+        loud = max(self.bars[:4])
+        self._voice_photo = ImageTk.PhotoImage(self._voice_image(listening, loud))
+        cx, top = self.sw / 2, 12
+        c.create_image(cx, top, image=self._voice_photo, anchor="n")
         if not hasattr(self, "_logo_img"):
-            self._logo_img = logo.logo_image(size - 18)
-        c.create_image(cx, top + size / 2, image=self._logo_img)
-        # status dot: listening red, understanding yellow
-        dot = RED if self.center_mode == "listening" else YELLOW
-        c.create_oval(cx + size * 0.30, top + size * 0.08, cx + size * 0.30 + 9, top + size * 0.08 + 9, fill=dot, outline="")
-        text = i18n.t("listening") if self.center_mode == "listening" else i18n.t("understanding")  # speech is not shown
-        font = (self.family, 12)
-        w = min(760, max(140, len(text) * 8.2 + 44))
-        y0 = top + size + 10
-        h = 38
-        rounded(c, cx - w / 2, y0, cx + w / 2, y0 + h, h / 2, fill=PILL_BG, outline="")
-        limit = int((w - 36) / 8.0)
-        if len(text) > limit:
-            text = "…" + text[-(limit - 1):]
-        c.create_text(cx, y0 + h / 2, text=text, fill=TEXT, font=font)
+            self._logo_img = logo.logo_image(50)
+        c.create_image(cx, top + 41 + 2.5 * math.sin(t * 1.8) - 3 * loud, image=self._logo_img)
+        if self.center_open > 0.8:
+            c.create_text(cx, top + 85, text=i18n.t("listening" if listening else "understanding"),  # speech is not shown
+                          fill=MUTED, font=(self.family, 10))
+
+    def _voice_image(self, listening: bool, loud: float):
+        """Capsule + bars, drawn at 2x and scaled down because Tk's own shapes have jagged edges."""
+        k, W, H = 2, 380, 104
+        w = (110 + (W - 6 - 110) * self.center_open) * k
+        im = Image.new("RGB", (W * k, H * k), KEY)
+        d = ImageDraw.Draw(im)
+        x0 = W * k / 2 - w / 2
+        edge = mix(PILL_EDGE, MARK, min(1.0, 0.25 + loud) if listening else 0.25)
+        d.rounded_rectangle((x0, 2 * k, x0 + w, (H - 2) * k), 34 * k, fill=PILL_BG, outline=edge, width=3)
+        cx, cy, n = W * k / 2, 41 * k, len(self.bars)
+        for i, v in enumerate(self.bars):
+            off = (38 + i * 8) * k
+            if off > w / 2 - 14 * k:
+                break
+            half = (2 + v * 25) * k
+            color = mix(mix("#ffc08f", MARK, i / n), PILL_BG, 0.65 * (i / n) ** 1.5)  # fades toward the ends
+            if not listening:
+                color = mix(color, PILL_BG, 0.55 * (1 - min(1.0, v / 0.4)))
+            for x in (cx - off, cx + off):
+                d.rounded_rectangle((x - 2 * k, cy - half, x + 2 * k, cy + half), 2 * k, fill=color)
+        return im.reduce(k)
 
     def _pill(self, c, t):
         visible = self.pill_mode != "hidden"
