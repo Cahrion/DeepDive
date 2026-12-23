@@ -142,6 +142,18 @@
  "learned_wake": "Wake words learned from your voice: {words}",
  "wake_ok": "It already hears “DeepDive” correctly.",
  "what_i_heard": "What I heard",
+ "watch_me": "Watch me",
+ "learned_title": "Learned tasks",
+ "watching": "Watching · {n} steps",
+ "discard": "Discard",
+ "discarded": "Discarded",
+ "name_prompt": "What should I call this task?",
+ "name_example": "e.g. Download the weekly report",
+ "skill_saved": "Learned: “{name}”. Say or type it and I'll do it.",
+ "nothing_shown": "I didn't see any steps",
+ "hidden_text": "(not recorded)",
+ "log_selection": "Reading the selected text",
+ "log_replace": "Replacing the selection",
  "_words": {
   "unfinished": [
    "and",
@@ -277,6 +289,18 @@
   "mail_body": [
    "message body",
    "email body"
+  ],
+  "watch": [
+   "watch me",
+   "watch and learn",
+   "learn this"
+  ],
+  "watch_done": [
+   "done",
+   "i'm done",
+   "finished",
+   "finish",
+   "that's it"
   ]
  },
  "_stt_prompt": "DeepDive, close the Chrome tabs on the screen. Open Notepad and save it to the desktop. DeepDive, open the Pictures folder on the desktop."

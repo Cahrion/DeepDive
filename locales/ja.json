@@ -141,6 +141,18 @@
  "learned_wake": "あなたの声から覚えたウェイクワード: {words}",
  "wake_ok": "すでに「DeepDive」を正しく聞き取れています。",
  "what_i_heard": "聞こえた内容",
+ "watch_me": "見て覚えて",
+ "learned_title": "覚えた作業",
+ "watching": "見ています · {n} ステップ",
+ "discard": "破棄",
+ "discarded": "破棄しました",
+ "name_prompt": "この作業の名前は？",
+ "name_example": "例: 週報をダウンロード",
+ "skill_saved": "「{name}」を覚えました。話すか入力すれば実行します。",
+ "nothing_shown": "操作が見つかりませんでした",
+ "hidden_text": "（記録なし）",
+ "log_selection": "選択したテキストを読み取り中",
+ "log_replace": "選択範囲を置き換え中",
  "_words": {
   "stop": [
    "止めて",
@@ -281,6 +293,15 @@
   ],
   "mail_body": [
    "メッセージ本文"
+  ],
+  "watch": [
+   "見て覚えて"
+  ],
+  "watch_done": [
+   "完了",
+   "終わり",
+   "終わった",
+   "以上"
   ]
  },
  "_stt_prompt": "DeepDive、画面の Chrome のタブを閉じて。メモ帳を開いてデスクトップに保存して。DeepDive、デスクトップのピクチャフォルダーを開いて。"

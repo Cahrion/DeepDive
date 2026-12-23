@@ -141,6 +141,18 @@
  "learned_wake": "Activeringswoorden geleerd van je stem: {words}",
  "wake_ok": "Het hoort “DeepDive” al goed.",
  "what_i_heard": "Wat ik hoorde",
+ "watch_me": "Kijk mee",
+ "learned_title": "Geleerde taken",
+ "watching": "Ik kijk mee · {n} stappen",
+ "discard": "Weggooien",
+ "discarded": "Weggegooid",
+ "name_prompt": "Hoe noemen we deze taak?",
+ "name_example": "bijv. Weekrapport downloaden",
+ "skill_saved": "Geleerd: “{name}”. Zeg of typ het en ik doe het.",
+ "nothing_shown": "Ik heb geen stappen gezien",
+ "hidden_text": "(niet opgenomen)",
+ "log_selection": "Geselecteerde tekst lezen",
+ "log_replace": "Selectie vervangen",
  "_words": {
   "stop": [
    "stop",
@@ -292,6 +304,15 @@
   ],
   "mail_body": [
    "berichttekst"
+  ],
+  "watch": [
+   "kijk mee",
+   "kijk en leer"
+  ],
+  "watch_done": [
+   "klaar",
+   "ik ben klaar",
+   "dat was het"
   ]
  },
  "_stt_prompt": "DeepDive, sluit de Chrome-tabbladen op het scherm. Open Kladblok en sla het op het bureaublad op. DeepDive, open de map Afbeeldingen op het bureaublad."

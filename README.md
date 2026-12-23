@@ -56,6 +56,8 @@ touching anything. Ask *“where do I click to change the language?”* and it *
 | 🛡 **Guarded by default** | Irreversible steps need approval; a local check blocks “Send / Delete / Pay” clicks even if the model forgets. |
 | 🔒 **Private speech** | Speech is transcribed on your computer (Whisper + Vosk); only text and a screenshot go to the model. |
 | ⚡ **Fast** | Warm Claude sessions, GPU Whisper with a short window, name-based UI Automation clicks, replayable macros. |
+| 📝 **Works on your selection** | Select text anywhere and say “summarize this”, “translate it” or “make it more polite”. |
+| 👀 **Learns by watching** | Say “watch me”, do a job once, name it. From then on one sentence repeats it. |
 | 🌐 **~60 languages** | Interface, recognition, replies and voice vocabulary follow the chosen language. |
 
 ## Quick start
@@ -101,6 +103,8 @@ Speech models are downloaded to `models/` on first use (~1.6 GB). Run `start.bat
 | “Open Notepad and type hello” | Does it, then reports in one short sentence. |
 | “What does this error mean?” | Looks at the screen and answers in a card at the bottom of the screen. No actions. |
 | “Where do I change the language?” | Marks the spot with a pulsing ring and a “Click here” label. Does not click. |
+| “Translate this” / “Make it more polite” (with text selected) | Answers in the card, or replaces the text in place where it can be edited. |
+| “Watch me” | Watches you do a task and learns it (see below). |
 | “Close it” (after a task) | Knows what “it” is: the conversation stays open for 90 s, or as long as the voice conversation does (30 min idle at most). |
 | “It is written GitHub” / “Remember that …” / “Forget …” | Learns the name for speech recognition, keeps the fact, or drops it. |
 | Something ambiguous | Asks a short question; answer by voice or by typing. |
@@ -114,6 +118,19 @@ Speech models are downloaded to `models/` on first use (~1.6 GB). Run `start.bat
 - **Ctrl+Shift+Space** – speak one command without the wake word.
 - **While it works** it keeps listening: stop words such as “stop” or “cancel” (in your language) halt it immediately.
 - Risky steps in a voice task need an explicit spoken “yes”.
+
+### Teaching a task
+
+1. Say or type **“Watch me”**. A small bar shows that DeepDive is watching and counts the steps.
+2. Do the job once as usual, then click **Finish**, press Ctrl+Space or say “done”.
+3. Check the recorded steps, type a name (“Download the weekly report”) and press Enter.
+
+Saying that name repeats the job. Clicks are stored by the name of the button, not by position. DeepDive repeats the steps
+itself as long as each target is there and harmless; if something is missing, has no name, or would send or delete, Claude
+takes over with the recorded steps and asks for approval as usual. “Forget …” with the name removes it.
+
+Passwords are never recorded: typed text is kept only from ordinary, readable text fields; anything uncertain, and
+numbers that look like cards or IDs, is stored as “(not recorded)”.
 
 ### Keyboard and mouse
 
@@ -215,6 +232,7 @@ DeepDive/
 ├── reflex.py            Watches a screen region and clicks the moment it changes
 ├── quick.py             Everyday commands done locally without AI (volume, windows, scrolling, opening apps)
 ├── macro.py             Records coordinate-free successful tasks and replays them without AI
+├── teach.py             Learns a task by watching the user, repeats it
 ├── intervention.py      Detects user input during a task, releases held keys
 ├── countdown.py         Approval card before risky steps: 5 s countdown, Cancel / Approve
 ├── overlay.py           Click-through overlay: island at the top (voice wave, status, steps), cursor, marks
@@ -241,7 +259,7 @@ DeepDive/
 └── start-dry.bat        Start in dry-run mode
 ```
 
-Created at runtime and ignored by git: `settings.json`, `models/`, `logs/`, `macros.json`, `.mcp-desktop.json`,
+Created at runtime and ignored by git: `settings.json`, `models/`, `logs/`, `macros.json`, `memory.json`, `skills.json`, `.mcp-desktop.json`,
 `*.flag`, `final-text.txt`.
 
 ### Key modules in more detail
@@ -313,6 +331,8 @@ These are the only tools the model can use (`mcp__desktop__<name>`). Coordinates
 | `list_elements(window)` · `click_element(name, role, index, double, window)` | UI Automation, no pixels needed |
 | `click_on_change(x0, y0, x1, y1, timeout, click)` | Reflex: click (or continue) as soon as a region changes |
 | `highlight(x, y, text, width, height, clear)` | Mark a spot or box on screen without clicking |
+| `read_selection()` · `replace_selection(text)` | Read the selected text, or replace it in place |
+| `learned_task(name)` | Steps of a task the user taught by showing it |
 | `ask_user(question)` | Ask a short question; answered by voice or text |
 | `request_approval(description)` | Required before irreversible steps |
 
@@ -391,6 +411,10 @@ DeepDive acts with your mouse and keyboard, so safety is layered rather than lef
    commands are kept in `logs/recent.json` for the suggestions.
 7. **Memory** – learned names and facts (`memory.json`) and the last 12 tasks of the past 24 hours (`logs/tasks.json`) stay
    on this computer as plain text and are sent to Claude only as context of a task. Delete the files to forget everything.
+   Taught tasks (`skills.json`) are kept the same way, including ordinary text you typed while showing them.
+8. **Selected text** – text you have selected (up to 8,000 characters) goes to Claude with a command, like the screenshot
+   does. It is read without the clipboard; only if an app does not reveal it may the model copy it with Ctrl+C, and the
+   clipboard is put back.
 
 > [!NOTE]
 > Global keyboard hooks and an always-on microphone can trigger antivirus warnings.

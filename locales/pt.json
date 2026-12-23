@@ -141,6 +141,18 @@
  "learned_wake": "Palavras de ativação aprendidas com sua voz: {words}",
  "wake_ok": "Ele já ouve “DeepDive” corretamente.",
  "what_i_heard": "O que eu ouvi",
+ "watch_me": "Observe-me",
+ "learned_title": "Tarefas aprendidas",
+ "watching": "Observando · {n} passos",
+ "discard": "Descartar",
+ "discarded": "Descartado",
+ "name_prompt": "Que nome damos a esta tarefa?",
+ "name_example": "ex. Baixar o relatório semanal",
+ "skill_saved": "Aprendi: “{name}”. Diga ou digite e eu faço.",
+ "nothing_shown": "Não vi nenhum passo",
+ "hidden_text": "(não gravado)",
+ "log_selection": "Lendo o texto selecionado",
+ "log_replace": "Substituindo a seleção",
  "_words": {
   "stop": [
    "para",
@@ -317,6 +329,17 @@
   ],
   "mail_body": [
    "corpo da mensagem"
+  ],
+  "watch": [
+   "observe-me",
+   "me observe",
+   "olhe e aprenda"
+  ],
+  "watch_done": [
+   "pronto",
+   "terminei",
+   "concluído",
+   "é isso"
   ]
  },
  "_stt_prompt": "DeepDive, fecha as abas do Chrome na tela. Abre o Bloco de Notas e salva na área de trabalho. DeepDive, abre a pasta Imagens na área de trabalho."

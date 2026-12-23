@@ -141,6 +141,18 @@
  "learned_wake": "Kata pemicu yang dipelajari dari suaramu: {words}",
  "wake_ok": "Ia sudah mendengar “DeepDive” dengan benar.",
  "what_i_heard": "Yang aku dengar",
+ "watch_me": "Perhatikan aku",
+ "learned_title": "Tugas yang dipelajari",
+ "watching": "Memperhatikan · {n} langkah",
+ "discard": "Buang",
+ "discarded": "Dibuang",
+ "name_prompt": "Apa nama tugas ini?",
+ "name_example": "mis. Unduh laporan mingguan",
+ "skill_saved": "Sudah kupelajari: “{name}”. Ucapkan atau ketik, nanti kukerjakan.",
+ "nothing_shown": "Aku tidak melihat langkah apa pun",
+ "hidden_text": "(tidak direkam)",
+ "log_selection": "Membaca teks yang dipilih",
+ "log_replace": "Mengganti teks yang dipilih",
  "_words": {
   "stop": [
    "stop",
@@ -304,6 +316,15 @@
   ],
   "mail_body": [
    "isi pesan"
+  ],
+  "watch": [
+   "perhatikan aku",
+   "perhatikan dan pelajari"
+  ],
+  "watch_done": [
+   "selesai",
+   "sudah selesai",
+   "itu saja"
   ]
  },
  "_stt_prompt": "DeepDive, tutup tab Chrome di layar. Buka Notepad dan simpan ke desktop. DeepDive, buka folder Gambar di desktop."

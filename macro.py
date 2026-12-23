@@ -6,6 +6,7 @@ Tasks with pixel clicks, approvals, questions or reflexes never become macros. I
 replaying, the macro is deleted and the task is handed over to Claude."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import threading
@@ -76,49 +77,62 @@ def _sends(name: str, g: dict) -> bool:
     return enter and "shift" not in k and bool(uia.enter_sends("ctrl" in k))
 
 
+@contextlib.contextmanager
+def injecting():
+    """Tells the app that this input is DeepDive's own."""
+    flag = ROOT / "injected.flag"
+    flag.touch()
+    try:
+        yield
+    finally:
+        time.sleep(0.1)
+        flag.unlink(missing_ok=True)
+
+
+def do_step(agent, name: str, g: dict, notify: Callable[[dict], None]):
+    """Does one coordinate-free step; raises if it did not work."""
+    from agent import fast_click
+    if name == "open_app":
+        notify({"type": "working", "text": i18n.t("opening", name=g.get("name"))})
+        r = uia.open_app(g.get("name", ""))
+        if not r.startswith("Opened"):
+            raise RuntimeError(r)
+    elif name == "open_url":
+        notify({"type": "working", "text": i18n.t("opening_browser")})
+        r = uia.open_url(g.get("url", ""))
+        if r.startswith("ERROR"):
+            raise RuntimeError(r)
+    elif name == "click_element":
+        o = uia.find_element(g.get("name", ""), g.get("role", ""), max(1, int(g.get("index", 1))),
+                             g.get("window", ""), wait=4)
+        if not o:
+            raise RuntimeError(f"“{g.get('name')}” not found")
+        notify({"type": "left_click", "x": o["x"], "y": o["y"], "physical": True})
+        with injecting():
+            fast_click((o["x"], o["y"]), "left", 2 if g.get("double") else 1)
+    elif name in ("type_text", "press_key") and _sends(name, g):
+        raise RuntimeError("Enter would send here: needs approval")
+    elif name == "type_text":
+        notify({"type": "type", "text": g.get("text", "")})
+        agent.apply("type", {"text": g.get("text", "")})
+    elif name == "press_key":
+        notify({"type": "key", "text": g.get("key", "")})
+        agent.apply("key", {"text": g.get("key", ""), "repeat": max(1, min(int(g.get("repeat", 1)), 100))})
+    elif name == "wait":
+        agent.apply("wait", {"duration": min(float(g.get("seconds", 1)), 10)})
+
+
 def play(task: str, steps: list, log: Callable[[str], None], stop: threading.Event,
          notify: Callable[[dict], None] = lambda o: None) -> bool:
     """True = completed. False = a step failed (macro is deleted) or it was stopped."""
-    from agent import Agent, Stopped, fast_click
+    from agent import Agent, Stopped
     agent = Agent(log=lambda m: None, dry=False, api=False)
     agent.stop = stop
-    inj = ROOT / "injected.flag"
     for name, g in steps:
         if stop.is_set():
             return False
         try:
-            if name == "open_app":
-                notify({"type": "working", "text": i18n.t("opening", name=g.get("name"))})
-                r = uia.open_app(g.get("name", ""))
-                if not r.startswith("Opened"):
-                    raise RuntimeError(r)
-            elif name == "open_url":
-                notify({"type": "working", "text": i18n.t("opening_browser")})
-                r = uia.open_url(g.get("url", ""))
-                if r.startswith("ERROR"):
-                    raise RuntimeError(r)
-            elif name == "click_element":
-                o = uia.find_element(g.get("name", ""), g.get("role", ""), max(1, int(g.get("index", 1))),
-                                     g.get("window", ""), wait=4)
-                if not o:
-                    raise RuntimeError(f"“{g.get('name')}” not found")
-                notify({"type": "left_click", "x": o["x"], "y": o["y"], "physical": True})
-                inj.touch()
-                try:
-                    fast_click((o["x"], o["y"]), "left", 2 if g.get("double") else 1)
-                finally:
-                    time.sleep(0.1)
-                    inj.unlink(missing_ok=True)
-            elif name in ("type_text", "press_key") and _sends(name, g):
-                raise RuntimeError("Enter would send here: needs approval")
-            elif name == "type_text":
-                notify({"type": "type", "text": g.get("text", "")})
-                agent.apply("type", {"text": g.get("text", "")})
-            elif name == "press_key":
-                notify({"type": "key", "text": g.get("key", "")})
-                agent.apply("key", {"text": g.get("key", ""), "repeat": max(1, min(int(g.get("repeat", 1)), 100))})
-            elif name == "wait":
-                agent.apply("wait", {"duration": min(float(g.get("seconds", 1)), 10)})
+            do_step(agent, name, g, notify)
             log(f"⚡ {name} {json.dumps(g, ensure_ascii=False)[:80]}")
         except Stopped:
             return False

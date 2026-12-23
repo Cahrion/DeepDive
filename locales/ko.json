@@ -141,6 +141,18 @@
  "learned_wake": "내 목소리에서 배운 호출어: {words}",
  "wake_ok": "이미 “DeepDive”를 정확히 알아들어요.",
  "what_i_heard": "들은 내용",
+ "watch_me": "나를 지켜봐",
+ "learned_title": "배운 작업",
+ "watching": "보는 중 · {n}단계",
+ "discard": "취소",
+ "discarded": "취소됨",
+ "name_prompt": "이 작업의 이름은?",
+ "name_example": "예: 주간 보고서 다운로드",
+ "skill_saved": "배웠어요: “{name}”. 말하거나 입력하면 실행할게요.",
+ "nothing_shown": "본 단계가 없어요",
+ "hidden_text": "(기록 안 함)",
+ "log_selection": "선택한 텍스트 읽는 중",
+ "log_replace": "선택 영역 바꾸는 중",
  "_words": {
   "stop": [
    "멈춰",
@@ -290,6 +302,16 @@
   ],
   "mail_body": [
    "메일 본문"
+  ],
+  "watch": [
+   "나를 지켜봐",
+   "보고 배워"
+  ],
+  "watch_done": [
+   "완료",
+   "끝",
+   "끝났어",
+   "다 했어"
   ]
  },
  "_stt_prompt": "DeepDive, 화면에 있는 크롬 탭 닫아 줘. 메모장 열고 바탕화면에 저장해 줘. DeepDive, 바탕화면에 있는 사진 폴더 열어 줘."

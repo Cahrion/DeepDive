@@ -142,6 +142,18 @@
  "learned_wake": "Sesinden öğrenilen uyandırma sözleri: {words}",
  "wake_ok": "“DeepDive” sözünü zaten doğru duyuyor.",
  "what_i_heard": "Duyduklarım",
+ "watch_me": "Beni izle",
+ "learned_title": "Öğrendiğim işler",
+ "watching": "İzliyorum · {n} adım",
+ "discard": "Vazgeç",
+ "discarded": "Vazgeçildi",
+ "name_prompt": "Bu işe ne ad verelim?",
+ "name_example": "ör. Haftalık raporu indir",
+ "skill_saved": "Öğrendim: “{name}”. Söyle ya da yaz, ben yaparım.",
+ "nothing_shown": "Hiç adım görmedim",
+ "hidden_text": "(kaydedilmedi)",
+ "log_selection": "Seçili metin okunuyor",
+ "log_replace": "Seçili metin değiştiriliyor",
  "_words": {
   "unfinished": [
    "ve",
@@ -296,6 +308,20 @@
   "mail_body": [
    "ileti gövdesi",
    "mesaj gövdesi"
+  ],
+  "watch": [
+   "beni izle",
+   "beni izle ve öğren",
+   "izle ve öğren",
+   "izle öğren"
+  ],
+  "watch_done": [
+   "bitti",
+   "bitirdim",
+   "bitir",
+   "tamam",
+   "tamamdır",
+   "bu kadar"
   ]
  },
  "_stt_prompt": "DeepDive, ekrandaki Chrome sekmelerini kapat. Not Defteri'ni aç ve masaüstüne kaydet. DeepDive, masaüstündeki resimler klasörünü aç. Hesap Makinesi'ni ve Dosya Gezgini'ni aç."

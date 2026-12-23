@@ -141,6 +141,18 @@
  "learned_wake": "从你的声音中学到的唤醒词：{words}",
  "wake_ok": "已经能正确听出“DeepDive”。",
  "what_i_heard": "我听到的内容",
+ "watch_me": "看我操作",
+ "learned_title": "学会的任务",
+ "watching": "正在观看 · {n} 步",
+ "discard": "放弃",
+ "discarded": "已放弃",
+ "name_prompt": "这个任务叫什么？",
+ "name_example": "例如：下载周报",
+ "skill_saved": "学会了：“{name}”。说出或输入它，我就会执行。",
+ "nothing_shown": "没有看到任何步骤",
+ "hidden_text": "（未记录）",
+ "log_selection": "正在读取选中的文本",
+ "log_replace": "正在替换选中的文本",
  "_words": {
   "stop": [
    "停",
@@ -299,6 +311,16 @@
   ],
   "mail_body": [
    "邮件正文"
+  ],
+  "watch": [
+   "看我操作",
+   "看着学"
+  ],
+  "watch_done": [
+   "完成",
+   "完成了",
+   "好了",
+   "就这些"
   ]
  },
  "_stt_prompt": "DeepDive, 关闭屏幕上的 Chrome 标签页。打开记事本，保存到桌面。DeepDive, 打开桌面上的图片文件夹。"

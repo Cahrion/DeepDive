@@ -33,9 +33,10 @@ import macro  # noqa: E402
 import memory  # noqa: E402
 import quick  # noqa: E402
 import setup_wizard  # noqa: E402
+import teach  # noqa: E402
 import theme as th  # noqa: E402
 import uia  # noqa: E402
-from cards import ConversationBadge  # noqa: E402
+from cards import ConversationBadge, WatchCard  # noqa: E402
 from overlay import Overlay  # noqa: E402
 
 t = i18n.t
@@ -66,14 +67,22 @@ def _words_re(kind: str, whole: bool = False) -> re.Pattern:
 
 def build_language_patterns():
     """Language-dependent voice patterns: wake word in live (Vosk) text, stop words, exit phrases."""
-    global WAKE_LIVE, STOP_RE, EXIT_RE
+    global WAKE_LIVE, STOP_RE, EXIT_RE, WATCH_RE, WATCHED_RE
     extras = "".join("|" + re.escape(e[:3]) for e in settings.read().get("wake_extras", []) if len(e) >= 3)
     WAKE_LIVE = re.compile(r"^\W*(hey\s+)?(cl|kl|dip|deep|dib|tip|sky|skay" + extras + ")", re.I)
     STOP_RE = _words_re("stop")
     EXIT_RE = _words_re("exit", whole=True)
+    WATCH_RE = re.compile(_words_re("watch").pattern.replace(r"(?<!\w)", "^", 1))
+    WATCHED_RE = _words_re("watch_done", whole=True)
 
 
 build_language_patterns()
+
+
+def known_locally(task: str) -> bool:
+    """Done without Claude (or at least started so): no point in sending it early."""
+    return bool(macro.find(task) or teach.find(task) or WATCH_RE.match(uia.fold(task)))
+
 
 # ---- palette (theme.py: light or dark, like Windows) ----
 TRANSPARENT = th.KEY
@@ -116,6 +125,10 @@ class App:
         self._held = None          # (text, forced): unfinished sentence waiting for its continuation
         self.spec = None           # task sent early (before speech ended)
         self._spec_lock = threading.Lock()
+        self._recorder: teach.Recorder | None = None  # while the user shows a task
+        self._taught: list | None = None  # shown steps that wait for a name
+        self._taught_name = ""
+        self._selection = None    # (time, uia.selection()): text the user has selected
         self._voice_running = False
         self.watcher = intervention.Watcher(lambda reason: self.q.put(("intervention", reason)))
 
@@ -198,6 +211,7 @@ class App:
         # island at the top + DeepDive cursor
         self.overlay = Overlay(r, self.F_INPUT[0])
         self.badge = ConversationBadge(r, lambda: self.q.put(("mic", None)))
+        self.watch_card = WatchCard(r, lambda: self.q.put(("watched", True)), lambda: self.q.put(("watched", False)))
         self._taskbar_button()
 
         self._draw(H_SMALL)
@@ -340,7 +354,7 @@ class App:
                 c.create_window(22, H_SMALL + 10, anchor="nw", window=self.log, width=W - 44,
                                 height=h - H_SMALL - 10 - 30, tags="win")
                 c.create_window(W // 2, h - 16, anchor="center", window=self.hint, tags="win")
-            elif self.panel in ("suggest", "question"):
+            elif self.panel in ("suggest", "question", "name"):
                 c.create_window(12, H_SMALL + 6, anchor="nw", window=self.below, width=W - 24,
                                 height=max(1, h - H_SMALL - 26), tags="win")
 
@@ -435,7 +449,8 @@ class App:
         seen = {uia.fold(x) for x in recent}
         examples = [x for x in (t("ex1"), t("ex2"), t("ex3")) if uia.fold(x) not in seen][:2 if recent else 3]
         h = 26
-        for title, icon, items in ((t("recent"), "clock", recent), (t("try_saying"), "spark", examples)):
+        for title, icon, items in ((t("recent"), "clock", recent), (t("learned_title"), "check", teach.names()[:3]),
+                                   (t("try_saying"), "spark", [*examples[:2], t("watch_me")])):
             if not items:
                 continue
             tk.Label(self.below, text=title, bg=BG, fg=MUTED, font=self.F_SMALL, anchor="w").pack(fill="x", padx=12, pady=(6, 2))
@@ -596,6 +611,7 @@ class App:
 
     def _prepare_screen(self):
         """Grab the screen as soon as speech ends (alongside STT); it is sent with the task."""
+        threading.Thread(target=self._read_selection, daemon=True).start()
         try:
             if self._agent is None:
                 from agent import Agent
@@ -607,6 +623,98 @@ class App:
         except Exception as e:
             self._ready_screen = None
             self.q.put(("log", f"⚠ {t('screen_failed')}: {e}"))
+
+    def _read_selection(self):
+        ready = self._sel_ready = threading.Event()
+        try:
+            hwnd = quick._target_window()
+            end = time.time() + 0.3  # the command box has just closed: the user's window comes to the front again
+            while not self._shown and hwnd and uia.foreground_window()[0] != hwnd and time.time() < end:
+                time.sleep(0.02)
+            self._selection = (time.perf_counter(), uia.selection(hwnd) if hwnd else None)
+        except Exception:
+            self._selection = None
+        ready.set()
+
+    def _selected(self) -> dict | None:
+        """What was selected when the command was given (waits a little if it is still being read)."""
+        if (ready := getattr(self, "_sel_ready", None)):
+            ready.wait(0.7)
+        s = self._selection
+        return s[1] if s and time.perf_counter() - s[0] < 30 else None
+
+    # ---------- learning by watching ----------
+    def _watch(self, name: str = ""):
+        """Record what the user does until they say they are finished."""
+        self._taught, self._taught_name = None, name
+        self._recorder = r = teach.Recorder(lambda n: self.q.put(("watch_step", n)))
+        self._close_panel()
+        self.overlay.clear()
+        self.overlay.hide()
+        self.hide()
+        self.watch_card.show()
+        self.watcher.recorder = r.feed
+        self.write(f"• {t('watching', n=0)}")
+
+        def limit():
+            if self._recorder is r:
+                self._watched(True) if r.full else self.root.after(1000, limit)
+        limit()
+
+    def _watched(self, keep: bool):
+        r, self._recorder = self._recorder, None
+        self.watcher.recorder = None
+        self.watch_card.hide()
+        if not r:
+            return
+
+        def work():
+            steps = r.stop()
+            if keep:
+                self.q.put(("taught", steps))
+        threading.Thread(target=work, daemon=True).start()
+        if not keep:
+            self.show(note=(t("discarded"), 2.5, MUTED))
+
+    def _ask_name(self):
+        """The recorded steps and the question for a name; Enter saves."""
+        steps = self._taught
+        self._clear_below()
+        tk.Label(self.below, text=t("name_prompt"), bg=BG, fg=TEXT, font=(self.F_LOG[0], 11), anchor="w").pack(
+            fill="x", padx=12, pady=(8, 4))
+        lines = [f"{i}. {teach.readable(s)}" for i, s in enumerate(steps, 1)]
+        if len(lines) > 9:
+            lines = lines[:8] + [f"… +{len(lines) - 8}"]
+        l = tk.Label(self.below, text="\n".join(x[:86] for x in lines), bg=BG, fg=MUTED, font=self.F_SMALL, anchor="w",
+                     justify="left")
+        l.pack(fill="x", padx=12)
+        drop = tk.Label(self.below, text=t("discard"), bg=BG, fg=RED, font=self.F_SMALL, anchor="w", cursor="hand2")
+        drop.pack(anchor="w", padx=12, pady=(4, 0))
+        drop.bind("<Button-1>", lambda e: self._drop_taught())
+        l.update_idletasks()
+        if self._taught_name and not self.entry.get():
+            self.entry.insert(0, self._taught_name)
+            self.entry.icursor("end")
+        self._info(t("name_example"), 90, MUTED)
+        self._open_panel("name", H_SMALL + l.winfo_reqheight() + 92)
+
+    def _drop_taught(self):
+        self._taught = None
+        self.entry.delete(0, "end")
+        self._close_panel()
+        self._info(t("discarded"), 2.5)
+
+    def _save_taught(self, name: str):
+        k = uia.fold(name)
+        if STOP_RE.fullmatch(k) or EXIT_RE.match(k) or WATCH_RE.match(k) or not teach.save(name, self._taught):
+            return self._info(t("name_prompt"), 4, YELLOW)
+        self._taught = None
+        self.entry.delete(0, "end")
+        self._close_panel()
+        self._note = None
+        name = name.strip(" .")
+        self.write(f"• {t('skill_saved', name=name)}")
+        self._info(f"✓ {t('log_learned')}: {name}", 5, GREEN)  # the whole sentence does not fit in the box
 
     # ---------- speculative sending ----------
     def _draft_text(self, rec, no):
@@ -627,7 +735,7 @@ class App:
         if not woke and not self._forced:
             return
         task = task if woke else draft.strip()
-        if len(task.split()) < 2 or STOP_RE.search(uia.fold(task)) or macro.find(task):
+        if len(task.split()) < 2 or STOP_RE.search(uia.fold(task)) or known_locally(task):
             return
         o = bridge.pick(self.dry)
         if not o.alive():  # no warm process: no point in sending early
@@ -644,7 +752,7 @@ class App:
             try:
                 o.run(text, lambda m: self._spec_log(s, ("log", m)), lambda p: s.__setitem__("process", p),
                       screen_jpeg_b64=screen[1] if screen else None, on_first=lambda m: self._spec_log(s, ("first", m)),
-                      gate=True, macro_key=task, on_answer=lambda m: self._spec_log(s, ("answer", m)))
+                      gate=True, macro_key=task, selection=self._selected(), on_answer=lambda m: self._spec_log(s, ("answer", m)))
             except Exception as e:
                 self._spec_log(s, ("log", f"⚠ {e}"))
             finally:
@@ -707,6 +815,10 @@ class App:
         self.root.after(self.HOLD_MS, expire)
 
     def _voice_text(self, text: str, forced: bool, final: bool = False):
+        if self._recorder:  # showing a task: only "I'm done" counts
+            if WATCHED_RE.match(uia.fold(voice.split_wake(text)[1] or text)):
+                self._watched(True)
+            return
         if self._held:
             (first, first_forced), self._held = self._held, None
             forced = forced or first_forced
@@ -723,7 +835,7 @@ class App:
             woke, task = voice.split_wake(text)
             task = task if woke else text.strip()
             valid = (not voice.is_noise(text) and (woke or forced) and task and not STOP_RE.search(uia.fold(task))
-                     and not macro.find(task))
+                     and not known_locally(task))
             if valid and not (s["done"] and uia.similarity(s["task"], task) < 0.9):
                 return self._spec_confirm(s, task, forced)
             self._spec_cancel(s)  # invalid/too different: the early send is dropped, the normal path follows
@@ -890,8 +1002,12 @@ class App:
                 if kind == "log":
                     self.write(data)
                 elif kind == "toggle":
-                    if not self.running:
+                    if self._recorder:
+                        self._watched(True)
+                    elif not self.running:
                         self.hide() if self._shown else self.show(suggest=True)
+                        # wakes the browser's accessibility tree, so the selection is there when the command comes
+                        threading.Thread(target=self._read_selection, daemon=True).start()
                 elif kind == "stop" and self.running:
                     self._stop("■ " + t("stopped_esc"))
                 elif kind == "intervention" and self.running and not self.question_port:
@@ -905,6 +1021,16 @@ class App:
                             self.overlay.listening()
                 elif kind == "answer":
                     self.overlay.answer(data)
+                elif kind == "watch_step":
+                    self.watch_card.steps(data)
+                elif kind == "watched":
+                    self._watched(data)
+                elif kind == "taught":
+                    if data:
+                        self._taught = data
+                        self.show()
+                    else:
+                        self.show(note=(t("nothing_shown"), 3, YELLOW))
                 elif kind == "esc":
                     if not self.running:
                         self.overlay.clear()
@@ -970,7 +1096,9 @@ class App:
                 self._appear()
         if note:
             self._info(*note)
-        if suggest:
+        if self._taught:
+            self.root.after(60, self._ask_name)
+        elif suggest:
             self.root.after(60, self._suggest)
 
     def _appear(self):
@@ -985,7 +1113,7 @@ class App:
         self._shown = False
         o.morph = None
         self.root.withdraw()
-        if self.panel in ("suggest", "question"):
+        if self.panel in ("suggest", "question", "name"):
             self._close_panel()
 
     def start(self):
@@ -993,11 +1121,17 @@ class App:
         if self.running and self.question_port and task:
             self.entry.delete(0, "end")
             return self._answer_question(task)
-        if not task or self.running:
+        if not task or self.running or self._recorder:
             return
+        voiced = getattr(self, "_voice_task", False)
+        if self._taught:
+            self._voice_task = False
+            return self._save_taught(task)
         self.entry.delete(0, "end")
         plain = task
-        voiced = getattr(self, "_voice_task", False)
+        if (m := WATCH_RE.match(uia.fold(plain))):  # "watch me: download the weekly report"
+            self._voice_task = False
+            return self._watch(" ".join(plain.split()[len(m[0].split()):]).strip(" .,:;!-"))
         if not voiced:
             self._conversation_off(quiet=True)  # typed + Enter: switch to typed mode
         if voiced:
@@ -1014,6 +1148,8 @@ class App:
         self._prepare_task(voiced)
         self._remember(plain)
 
+        if (skill := teach.find(plain)):
+            return self._play_taught(plain, skill)
         action = None if self.dry else quick.find(plain)
         if action:
             return self._play_macro(plain, [], task, screen, action)
@@ -1035,7 +1171,7 @@ class App:
                 self.m["send_wall"] = time.time()
                 o.run(task, lambda m: self.q.put(("log", m)), lambda p: setattr(self, "process", p),
                       screen_jpeg_b64=b64, on_first=lambda m: self.q.put(("first", m)), macro_key=plain,
-                      on_answer=lambda m: self.q.put(("answer", m)))
+                      on_answer=lambda m: self.q.put(("answer", m)), selection=self._selected())
                 self.m["model"] = dict(o.metrics)
             except Exception as e:
                 self.q.put(("log", f"⚠ {e}"))
@@ -1106,6 +1242,39 @@ class App:
 
         threading.Thread(target=work, daemon=True).start()
 
+    def _play_taught(self, plain: str, skill: dict):
+        """Repeat a task the user showed: locally as far as possible, the rest by Claude with the recorded steps."""
+        stop = self._macro_stop = threading.Event()
+        self.write(f"▶ {plain}  ⚡ {t('learned_title')}")
+        t0 = time.perf_counter()
+
+        def work():
+            try:
+                done, why = (0, "") if self.dry else teach.play(
+                    skill, lambda m: self.q.put(("log", m)), stop,
+                    notify=lambda o: self.q.put(("overlay", {**o, "t": time.time()})))
+                if stop.is_set():
+                    return
+                if done == len(skill["steps"]):
+                    memory.add_task(plain, "done")
+                    return self.q.put(("log", "✔ " + t("macro_done", s=round(time.perf_counter() - t0, 1))))
+                self._prepare_screen()
+                screen, self._ready_screen = self._ready_screen, None
+                o = bridge.pick(self.dry)
+                self.m.update(send=time.perf_counter(), send_wall=time.time())
+                o.run(f"{plain}\n\n({teach.recipe(skill, done, why)})",
+                      lambda m: self.q.put(("log", m)), lambda p: setattr(self, "process", p),
+                      screen_jpeg_b64=screen[1] if screen else None, on_first=lambda m: self.q.put(("first", m)),
+                      macro_key=plain, on_answer=lambda m: self.q.put(("answer", m)), learn=False)
+                self.m["model"] = dict(o.metrics)
+            except Exception as e:
+                self.q.put(("log", f"⚠ {e}"))
+            finally:
+                self._macro_stop = None
+                self.q.put(("finished", None))
+
+        threading.Thread(target=work, daemon=True).start()
+
     def _write_metrics(self):
         """Writes this task's stage timings to the log and to logs/live-metrics.jsonl."""
         o, m = self.m, self.m.get("model", {})
@@ -1142,6 +1311,7 @@ class App:
     def close(self):
         self.watcher.close()
         self.badge.hide()
+        self.watch_card.hide()
         if self.spec:
             self._spec_cancel(self.spec)
         bridge.close_all()

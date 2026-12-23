@@ -141,6 +141,18 @@
  "learned_wake": "Palabras de activación aprendidas de tu voz: {words}",
  "wake_ok": "Ya entiende “DeepDive” correctamente.",
  "what_i_heard": "Lo que oí",
+ "watch_me": "Mírame",
+ "learned_title": "Tareas aprendidas",
+ "watching": "Observando · {n} pasos",
+ "discard": "Descartar",
+ "discarded": "Descartado",
+ "name_prompt": "¿Cómo llamamos a esta tarea?",
+ "name_example": "p. ej. Descargar el informe semanal",
+ "skill_saved": "Aprendido: «{name}». Dilo o escríbelo y lo hago.",
+ "nothing_shown": "No he visto ningún paso",
+ "hidden_text": "(no grabado)",
+ "log_selection": "Leyendo el texto seleccionado",
+ "log_replace": "Reemplazando la selección",
  "_words": {
   "stop": [
    "para",
@@ -306,6 +318,17 @@
   ],
   "mail_body": [
    "cuerpo del mensaje"
+  ],
+  "watch": [
+   "mírame",
+   "mira y aprende",
+   "observa y aprende"
+  ],
+  "watch_done": [
+   "listo",
+   "terminado",
+   "he terminado",
+   "ya está"
   ]
  },
  "_stt_prompt": "DeepDive, cierra las pestañas de Chrome de la pantalla. Abre el Bloc de notas y guárdalo en el escritorio. DeepDive, abre la carpeta Imágenes del escritorio."

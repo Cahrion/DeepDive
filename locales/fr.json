@@ -141,6 +141,18 @@
  "learned_wake": "Mots d'activation appris de ta voix : {words}",
  "wake_ok": "Il entend déjà « DeepDive » correctement.",
  "what_i_heard": "Ce que j'ai entendu",
+ "watch_me": "Regarde-moi faire",
+ "learned_title": "Tâches apprises",
+ "watching": "J'observe · {n} étapes",
+ "discard": "Abandonner",
+ "discarded": "Abandonné",
+ "name_prompt": "Quel nom donner à cette tâche ?",
+ "name_example": "ex. Télécharger le rapport hebdomadaire",
+ "skill_saved": "Appris : « {name} ». Dis-le ou écris-le et je le fais.",
+ "nothing_shown": "Je n'ai vu aucune étape",
+ "hidden_text": "(non enregistré)",
+ "log_selection": "Lecture du texte sélectionné",
+ "log_replace": "Remplacement de la sélection",
  "_words": {
   "stop": [
    "stop",
@@ -293,6 +305,17 @@
   ],
   "mail_body": [
    "corps du message"
+  ],
+  "watch": [
+   "regarde-moi faire",
+   "regarde-moi",
+   "regarde et apprends"
+  ],
+  "watch_done": [
+   "terminé",
+   "fini",
+   "j'ai fini",
+   "c'est tout"
   ]
  },
  "_stt_prompt": "DeepDive, ferme les onglets Chrome à l'écran. Ouvre le Bloc-notes et enregistre-le sur le bureau. DeepDive, ouvre le dossier Images sur le bureau."

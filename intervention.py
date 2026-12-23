@@ -54,6 +54,8 @@ class Watcher:
         self._start: tuple[int, int] | None = None
         self.held_keys: set[int] = set()       # keys the agent pressed and has not released yet
         self.held_buttons: set[str] = set()
+        self.recorder: Callable | None = None  # teach.Recorder.feed while the user shows a task
+        self.record_injected = False           # tests only
         self._tid = 0
         self._ready = threading.Event()
         threading.Thread(target=self._loop, daemon=True).start()
@@ -77,6 +79,9 @@ class Watcher:
         if n == 0:
             k = ctypes.cast(lp, ctypes.POINTER(KBD)).contents
             inj = bool(k.flags & LLKHF_INJECTED)
+            if self.recorder and (not inj or self.record_injected):
+                self.recorder("key", wp in (WM_KEYDOWN, WM_SYSKEYDOWN), k.vkCode, k.scanCode,
+                              bool(u32.GetKeyState(0x14) & 1), time.time())
             if inj:
                 if wp in (WM_KEYDOWN, WM_SYSKEYDOWN):
                     self.held_keys.add(k.vkCode)
@@ -90,6 +95,13 @@ class Watcher:
         if n == 0:
             m = ctypes.cast(lp, ctypes.POINTER(MSE)).contents
             inj = bool(m.flags & LLMHF_INJECTED)
+            if self.recorder and wp != WM_MOUSEMOVE and (not inj or self.record_injected):
+                if wp in BUTTON:
+                    self.recorder("down", m.pt.x, m.pt.y, BUTTON[wp], time.time())
+                elif wp in BUTTON_UP:
+                    self.recorder("up", m.pt.x, m.pt.y, time.time())
+                elif wp == WM_MOUSEWHEEL:
+                    self.recorder("wheel", m.pt.x, m.pt.y, ctypes.c_short(m.mouseData >> 16).value, time.time())
             if inj:
                 if wp in BUTTON:
                     self.held_buttons.add(BUTTON[wp])

@@ -141,6 +141,18 @@
  "learned_wake": "Słowa wybudzające wyuczone z twojego głosu: {words}",
  "wake_ok": "Już poprawnie słyszy „DeepDive”.",
  "what_i_heard": "Co usłyszałem",
+ "watch_me": "Patrz, co robię",
+ "learned_title": "Wyuczone zadania",
+ "watching": "Patrzę · kroki: {n}",
+ "discard": "Odrzuć",
+ "discarded": "Odrzucono",
+ "name_prompt": "Jak nazwać to zadanie?",
+ "name_example": "np. Pobierz raport tygodniowy",
+ "skill_saved": "Zapamiętane: „{name}”. Powiedz lub wpisz, a to zrobię.",
+ "nothing_shown": "Nie widziałem żadnych kroków",
+ "hidden_text": "(nie zapisano)",
+ "log_selection": "Czytam zaznaczony tekst",
+ "log_replace": "Zastępuję zaznaczenie",
  "_words": {
   "stop": [
    "stop",
@@ -309,6 +321,16 @@
   ],
   "mail_body": [
    "treść wiadomości"
+  ],
+  "watch": [
+   "patrz co robię",
+   "patrz i ucz się"
+  ],
+  "watch_done": [
+   "gotowe",
+   "skończyłem",
+   "skończyłam",
+   "to wszystko"
   ]
  },
  "_stt_prompt": "DeepDive, zamknij karty Chrome na ekranie. Otwórz Notatnik i zapisz go na pulpicie. DeepDive, otwórz folder Obrazy na pulpicie."

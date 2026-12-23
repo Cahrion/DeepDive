@@ -141,6 +141,18 @@
  "learned_wake": "Aus deiner Stimme gelernte Aktivierungswörter: {words}",
  "wake_ok": "„DeepDive“ wird bereits richtig erkannt.",
  "what_i_heard": "Was ich gehört habe",
+ "watch_me": "Schau mir zu",
+ "learned_title": "Gelernte Aufgaben",
+ "watching": "Ich schaue zu · {n} Schritte",
+ "discard": "Verwerfen",
+ "discarded": "Verworfen",
+ "name_prompt": "Wie soll diese Aufgabe heißen?",
+ "name_example": "z. B. Wochenbericht herunterladen",
+ "skill_saved": "Gelernt: „{name}“. Sag oder tippe es, dann mache ich es.",
+ "nothing_shown": "Ich habe keine Schritte gesehen",
+ "hidden_text": "(nicht aufgezeichnet)",
+ "log_selection": "Markierter Text wird gelesen",
+ "log_replace": "Markierung wird ersetzt",
  "_words": {
   "stop": [
    "stopp",
@@ -325,6 +337,15 @@
   ],
   "mail_body": [
    "nachrichtentext"
+  ],
+  "watch": [
+   "schau mir zu",
+   "schau zu und lerne"
+  ],
+  "watch_done": [
+   "fertig",
+   "ich bin fertig",
+   "das war's"
   ]
  },
  "_stt_prompt": "DeepDive, schließ die Chrome-Tabs auf dem Bildschirm. Öffne den Editor und speicher ihn auf dem Desktop. DeepDive, öffne den Bilder-Ordner auf dem Desktop."

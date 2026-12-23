@@ -373,5 +373,110 @@ def _focused_field(process: str, title: str, ctrl: bool) -> tuple[str, str, str]
     return role, label, button
 
 
+def _is_editable(c, process: str) -> bool:
+    if c.ControlTypeName not in FIELDS or c.IsPassword:
+        return False
+    v = c.GetPattern(_auto().PatternId.ValuePattern)
+    if v:
+        return not v.IsReadOnly
+    return c.ControlTypeName == "EditControl" or process in EDITORS
+
+
+def _process_of(hwnd) -> str:
+    pid = ctypes.c_ulong()
+    _u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return _process_name(pid.value)
+
+
+def focused() -> dict:
+    """The element with the keyboard focus: name, whether it can be typed into, whether it is a password field."""
+    try:
+        auto = _auto()
+        with auto.UIAutomationInitializerInThread():
+            c = auto.GetFocusedControl()
+            if c:
+                return {"name": (c.Name or "").strip()[:200], "password": bool(c.IsPassword),
+                        "editable": _is_editable(c, _process_of(_u32.GetForegroundWindow()))}
+    except Exception:
+        pass
+    return {"name": "", "password": False, "editable": False}
+
+
+def element_at(x: int, y: int) -> dict:
+    """Name and role of the clickable element at a physical point; {} if there is none with a name."""
+    try:
+        auto = _auto()
+        with auto.UIAutomationInitializerInThread():
+            c = auto.ControlFromPoint(x, y)
+            for _ in range(5):
+                if not c or c.ControlTypeName == "DocumentControl":  # a whole page: says nothing about the spot
+                    break
+                if c.ControlTypeName in CLICKABLE and (name := (c.Name or "").strip()):
+                    return {"name": name[:60], "role": ROLE_NAME.get(c.ControlTypeName, "")}
+                c = c.GetParentControl()
+    except Exception:
+        pass
+    return {}
+
+
+SELECTION_MAX = 8000
+
+
+def _selected_text(c) -> str:
+    if c.IsPassword or not (p := c.GetPattern(_auto().PatternId.TextPattern)):
+        return ""
+    return "\n".join(r.GetText(SELECTION_MAX + 1) for r in p.GetSelection() or [])
+
+
+def selection(hwnd: int | None = None, seconds: float = 0.6) -> dict | None:
+    """The text the user has selected in a window (default: the one in front), read without the clipboard.
+    {"text", "window", "editable" (None: not known), "cut"}; None if nothing is selected or the app does not tell."""
+    hwnd = hwnd or _u32.GetForegroundWindow()
+    if not hwnd:
+        return None
+    first = hwnd not in _asked  # browsers answer only once they have built their accessibility tree
+    _asked.add(hwnd)
+    end = time.time() + (max(seconds, 1.5) if first else seconds)
+    process = _process_of(hwnd)
+    n = _u32.GetWindowTextLengthW(hwnd)
+    title = ctypes.create_unicode_buffer(n + 1)
+    _u32.GetWindowTextW(hwnd, title, n + 1)
+    try:
+        auto = _auto()
+        with auto.UIAutomationInitializerInThread():
+            while True:
+                text, editable = "", None
+                if hwnd == _u32.GetForegroundWindow() and (c := auto.GetFocusedControl()):
+                    editable = _is_editable(c, process)
+                    for _ in range(12):
+                        if not c or (text := _selected_text(c)).strip():
+                            break
+                        c = c.GetParentControl()
+                if not text.strip():  # not in front (the command box is): look for its text areas
+                    queue = [auto.ControlFromHandle(hwnd)]
+                    while queue and time.time() < end:
+                        c = queue.pop(0)
+                        if c.ControlTypeName in ("DocumentControl", "EditControl") and (text := _selected_text(c)).strip():
+                            break  # whether the field in it can be edited is not known from outside
+                        if c.ControlTypeName in ("DocumentControl", "EditControl", "ListControl", "TreeControl"):
+                            continue
+                        child = c.GetFirstChildControl()
+                        while child:
+                            queue.append(child)
+                            child = child.GetNextSiblingControl()
+                if text.strip() and first and not editable and time.time() < end - 0.8:
+                    time.sleep(0.25)  # the tree may still be growing and the field in it not known yet
+                    first = False
+                    continue
+                if text.strip():
+                    return {"text": text[:SELECTION_MAX].replace("\r\n", "\n").replace("\r", "\n"),
+                            "window": title.value[:80], "editable": editable, "cut": len(text) > SELECTION_MAX}
+                if not first or time.time() >= end:
+                    return None
+                time.sleep(0.15)
+    except Exception:
+        return None
+
+
 def is_risky(name: str) -> bool:
     return bool(name and _risky_re().search(fold(name)))

@@ -10,6 +10,7 @@ import tkinter.font as tkfont
 
 from PIL import Image, ImageDraw, ImageTk
 
+import i18n
 import icons
 import logo
 import theme as th
@@ -19,12 +20,10 @@ CODE = re.compile(r"```(?:\w*\n)?(.+?)```|`([^`\n]+)`", re.S)
 
 
 def parse_answer(text: str) -> tuple[str, list[str]]:
-    """Plain text for reading + the pieces worth copying (commands, paths) that the model put in backticks."""
+    """Text for reading (line breaks kept) + the pieces worth copying (commands, paths) that the model put in backticks."""
     code = [(a or b).strip() for a, b in CODE.findall(text)]
     plain = CODE.sub(lambda m: (m.group(1) or m.group(2)).strip(), text).replace("**", "")
-    plain = " ".join(plain.split())
-    if len(plain) > 600:
-        plain = plain[:599] + "…"
+    plain = re.sub(r"\n{3,}", "\n\n", "\n".join(" ".join(x.split()) for x in plain.strip().splitlines()))
     code = [c for c in dict.fromkeys(code) if c]
     # a lone word that is already part of a longer command does not need its own copy box
     code = [c for c in code if " " in c or not any(c != o and c in o for o in code)]
@@ -57,15 +56,19 @@ class AnswerCard:
 
     def show(self, text: str):
         self.close()
-        self.text, code = parse_answer(text)
+        self.text, code = parse_answer(text)  # copying gives all of it, the card shows what fits
         if not self.text:
             return
+        shown = self.text if len(self.text) <= 1500 else self.text[:1499] + "…"
         w = self.w = _window(self.root)
         c = self.c = tk.Canvas(w, bg=th.KEY, highlightthickness=0, bd=0, width=self.W)
         c.pack()
         body = tkfont.Font(family=self.family, size=13)
         mono = tkfont.Font(family="Consolas", size=11)
-        tid = c.create_text(24, 48, text=self.text, width=self.W - 48, font=body, anchor="nw", fill=th.TEXT)
+        tid = c.create_text(24, 48, text=shown, width=self.W - 48, font=body, anchor="nw", fill=th.TEXT)
+        while c.bbox(tid)[3] > self.root.winfo_screenheight() - 330 and len(shown) > 200:
+            shown = shown[:int(len(shown) * 0.85)].rstrip(" …") + "…"
+            c.itemconfig(tid, text=shown)
         y = c.bbox(tid)[3] + 14
         self.images = []
         for piece in code:  # commands: own box with its own copy button
@@ -86,7 +89,7 @@ class AnswerCard:
         self._copy_icon(self.W - 58, 26, self.text, th.SURFACE)
         self.line = c.create_line(0, 0, 0, 0, fill=th.EDGE, width=2, capstyle="round")
         self.start = time.time()
-        self.life = min(45.0, 7.0 + len(self.text) * 0.07)
+        self.life = min(90.0, 7.0 + len(self.text) * 0.07)
         self.until = self.start + self.life
         self.x = self.root.winfo_screenwidth() // 2 - self.W // 2
         self.y = self.root.winfo_screenheight() - 84 - self.h
@@ -136,6 +139,48 @@ class AnswerCard:
         w.after(16 if a < 1 or self.until - now < 0.5 else 80, lambda: self._tick(w))
 
     def close(self):
+        w, self.w = self.w, None
+        if w is not None:
+            w.destroy()
+
+
+class WatchCard:
+    """Shown while the user teaches a task: what is happening, how many steps, Finish and Discard. Never takes the focus."""
+    W, H = 470, 62
+
+    def __init__(self, root: tk.Tk, on_finish, on_discard):
+        self.root, self.on_finish, self.on_discard = root, on_finish, on_discard
+        self.w = None
+
+    def show(self):
+        self.hide()
+        w = self.w = _window(self.root)
+        c = self.c = tk.Canvas(w, bg=th.KEY, highlightthickness=0, bd=0, width=self.W, height=self.H)
+        c.pack()
+        self.bg = ImageTk.PhotoImage(th.card(self.W, self.H, 24, th.SURFACE, th.mix(th.EDGE, th.RED, 0.5)))
+        c.create_image(0, 0, image=self.bg, anchor="nw")
+        self.dot = c.create_image(28, self.H // 2, image=icons.image("dot", 16, th.RED))
+        self.label = c.create_text(48, self.H // 2, anchor="w", fill=th.TEXT, font=("Segoe UI Semibold", 11))
+        row = tk.Frame(c, bg=th.SURFACE)
+        th.Button(row, i18n.t("discard"), self.on_discard, "plain", h=34, pad=14).pack(side="left", padx=(0, 8))
+        th.Button(row, i18n.t("finish"), self.on_finish, "main", h=34, pad=16).pack(side="left")
+        c.create_window(self.W - 16, self.H // 2, window=row, anchor="e")
+        self.steps(0)
+        w.geometry(f"{self.W}x{self.H}+{self.root.winfo_screenwidth() // 2 - self.W // 2}+12")
+        w.deiconify()
+        setup_window(w, click_through=False)
+        self._blink(w, True)
+
+    def steps(self, n: int):
+        if self.w is not None:
+            self.c.itemconfig(self.label, text=i18n.t("watching", n=n))
+
+    def _blink(self, w, on: bool):
+        if self.w is w:
+            self.c.itemconfig(self.dot, image=icons.image("dot", 16, th.RED if on else th.mix(th.SURFACE, th.RED, 0.35)))
+            w.after(650, lambda: self._blink(w, not on))
+
+    def hide(self):
         w, self.w = self.w, None
         if w is not None:
             w.destroy()

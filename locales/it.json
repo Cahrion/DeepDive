@@ -141,6 +141,18 @@
  "learned_wake": "Parole di attivazione imparate dalla tua voce: {words}",
  "wake_ok": "Sente già correttamente “DeepDive”.",
  "what_i_heard": "Cosa ho sentito",
+ "watch_me": "Guardami",
+ "learned_title": "Attività imparate",
+ "watching": "Sto guardando · {n} passaggi",
+ "discard": "Annulla",
+ "discarded": "Annullato",
+ "name_prompt": "Come chiamiamo questa attività?",
+ "name_example": "es. Scarica il report settimanale",
+ "skill_saved": "Imparato: “{name}”. Dillo o scrivilo e lo faccio io.",
+ "nothing_shown": "Non ho visto alcun passaggio",
+ "hidden_text": "(non registrato)",
+ "log_selection": "Lettura del testo selezionato",
+ "log_replace": "Sostituzione della selezione",
  "_words": {
   "stop": [
    "stop",
@@ -290,6 +302,16 @@
   ],
   "mail_body": [
    "corpo del messaggio"
+  ],
+  "watch": [
+   "guardami",
+   "guarda e impara"
+  ],
+  "watch_done": [
+   "fatto",
+   "finito",
+   "ho finito",
+   "basta così"
   ]
  },
  "_stt_prompt": "DeepDive, chiudi le schede di Chrome sullo schermo. Apri Blocco note e salvalo sul desktop. DeepDive, apri la cartella Immagini sul desktop."
