@@ -131,6 +131,7 @@
  "listen_option": "Mikrofonu dinle: “DeepDive, …” dediğimde komut al",
  "voice_privacy": "Ses yalnız bu bilgisayarda yazıya çevrilir, hiçbir yere gönderilmez. Sağ tık 🎙 ile istediğin zaman kapatabilirsin.",
  "calibrate_title": "Sesini tanıt (önerilir, ~30 sn)",
+ "voice_model_note": "İlk kullanımda ses modelinin indirilmesi birkaç dakika sürebilir.",
  "calibrate_note": "3 kısa cümle okursun. Mikrofon seviyen ve “DeepDive” sözünü senin sesinden nasıl duyduğu kaydedilir; böylece seni daha iyi anlar. Kayıtlar saklanmaz, yalnız bu ayarlar kalır.",
  "finish": "Bitir",
  "record_voice": "Sesimi kaydet",

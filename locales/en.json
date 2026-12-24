@@ -131,6 +131,7 @@
  "listen_option": "Listen to the microphone: take a command when I say “DeepDive, …”",
  "voice_privacy": "Speech is transcribed only on this computer and never sent anywhere. Turn it off any time with a right-click on 🎙.",
  "calibrate_title": "Calibrate your voice (recommended, ~30 s)",
+ "voice_model_note": "The speech model may take a few minutes to download on first use.",
  "calibrate_note": "You read 3 short sentences. Your microphone level and how “DeepDive” sounds in your voice are saved so it understands you better. Recordings are not kept, only these settings.",
  "finish": "Finish",
  "record_voice": "Record my voice",
