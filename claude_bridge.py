@@ -16,6 +16,7 @@ from typing import Callable
 import i18n
 import memory
 import teach
+import usage
 
 ROOT = Path(__file__).parent
 STOP = ROOT / "stop.flag"
@@ -203,6 +204,8 @@ class Session:
         self.last_end = 0.0
         self.tokens = 0  # size of the conversation at the last model call
         self.metrics: dict = {}
+        self.connection = "subscription"
+        self._cost = 0.0  # what this process has reported so far: its total covers all of its tasks
         self.macro_key: str | None = None
         self._err = None
 
@@ -221,6 +224,7 @@ class Session:
             env = dict(os.environ, PYTHONIOENCODING="utf-8")
             import settings
             key = settings.api_key() if settings.read().get("connection") == "api" else None
+            self.connection = "api" if key else "subscription"
             if key:
                 env["ANTHROPIC_API_KEY"] = key  # the user's own API key
             else:
@@ -229,6 +233,7 @@ class Session:
                 self._err.close()
             self._err = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")  # leaves no file behind
             self.task_count = self.tokens = 0
+            self._cost = 0.0
             self.p = subprocess.Popen(command(self.dry), cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=self._err, env=env, text=True, encoding="utf-8", errors="replace",
                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -322,6 +327,7 @@ class Session:
                 et = e.get("type")
                 if et == "message_start":  # input tokens of each model call
                     u = e.get("message", {}).get("usage", {})
+                    m["model_name"] = e.get("message", {}).get("model")
                     m.setdefault("calls", []).append({"input": u.get("input_tokens", 0),
                                                       "cache_read": u.get("cache_read_input_tokens", 0),
                                                       "cache_write": u.get("cache_creation_input_tokens", 0),
@@ -371,7 +377,8 @@ class Session:
                 m["end"] = now
                 m["turns"] = o.get("num_turns")
                 m["usage"] = o.get("usage") or {}
-                m["cost_usd"] = o.get("total_cost_usd")
+                if (total := o.get("total_cost_usd")) is not None:
+                    m["cost_usd"], self._cost = max(0.0, total - self._cost), total
                 success = not (o.get("is_error") or o.get("subtype") != "success")
                 if not success:
                     log(f"⚠ {str(o.get('result') or o.get('subtype'))[:300]}")
@@ -382,6 +389,7 @@ class Session:
                         on_answer(last)
                 break
         GATE.unlink(missing_ok=True)
+        usage.record(m, self.connection)
         if m.get("calls"):
             c = m["calls"][-1]
             self.tokens = c["input"] + c["cache_read"] + c["cache_write"] + c["output"]

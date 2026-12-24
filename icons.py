@@ -2,6 +2,7 @@
 IconButton is a tk.Label; `config(fg=...)` recolors the icon (compatible with plain text buttons)."""
 from __future__ import annotations
 
+import math
 import tkinter as tk
 
 from PIL import Image, ImageDraw, ImageTk
@@ -52,6 +53,13 @@ def _draw(name: str, size: int, color: str) -> Image.Image:
         d.ellipse([B / 2 - r, B / 2 - r, B / 2 + r, B / 2 + r], outline=c, width=w)
         d.ellipse([B / 2 - r * 0.42, B / 2 - r, B / 2 + r * 0.42, B / 2 + r], outline=c, width=w)
         line((B / 2 - r, B / 2), (B / 2 + r, B / 2))
+    elif name == "gear":
+        q, r = B / 2, B * 0.27
+        for i in range(8):
+            x, y = math.cos(i * math.pi / 4), math.sin(i * math.pi / 4)
+            line((q + x * r, q + y * r), (q + x * B * 0.38, q + y * B * 0.38))
+        d.ellipse([q - r, q - r, q + r, q + r], outline=c, width=w)
+        d.ellipse([q - B * 0.08, q - B * 0.08, q + B * 0.08, q + B * 0.08], fill=c)
     elif name == "check":
         line((B * 0.20, B * 0.52), (B * 0.42, B * 0.73))
         line((B * 0.42, B * 0.73), (B * 0.80, B * 0.28))

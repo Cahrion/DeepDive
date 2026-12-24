@@ -116,6 +116,37 @@ def dark_titlebar(w: tk.Misc):
         pass
 
 
+class Tooltip:
+    """Name of an icon button, shown below it after a short hover."""
+
+    def __init__(self, widget: tk.Misc, text):
+        self.widget, self.text, self.w, self.job = widget, text, None, None
+        widget.bind("<Enter>", self._wait, add="+")
+        widget.bind("<Leave>", self.hide, add="+")
+
+    def _wait(self, _e=None):
+        self.hide()
+        self.job = self.widget.after(350, self._show)
+
+    def _show(self):
+        self.job = None
+        w = self.w = tk.Toplevel(self.widget)
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        tk.Label(w, text=self.text(), bg=RAISED, fg=TEXT, font=("Segoe UI", 9), padx=8, pady=3,
+                 highlightthickness=1, highlightbackground=EDGE).pack()
+        w.update_idletasks()
+        b = self.widget
+        w.geometry(f"+{b.winfo_rootx() + (b.winfo_width() - w.winfo_reqwidth()) // 2}+{b.winfo_rooty() + b.winfo_height() + 8}")
+
+    def hide(self, _e=None):
+        if self.job:
+            self.widget.after_cancel(self.job)
+        if self.w:
+            self.w.destroy()
+        self.w = self.job = None
+
+
 class Button(tk.Label):
     """Rounded button. kind: main (accent) | plain | danger. Works with the keyboard too (Tab, Space, Enter)."""
 

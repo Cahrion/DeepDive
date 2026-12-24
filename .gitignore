@@ -11,6 +11,7 @@ final-text.txt
 macros.json
 memory.json
 skills.json
+usage.jsonl
 *.tmp
 settings.json
 # names used by older (Turkish) versions

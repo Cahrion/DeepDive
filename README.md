@@ -145,7 +145,7 @@ numbers that look like cards or IDs, is stored as “(not recorded)”.
 | Mouse thrown into the top-left corner | Emergency stop |
 
 The command box: **🌐** language · **🎙** voice mode (right-click toggles always-on listening; green = on) · **≡** log ·
-**✕** quit. Drag the logo to move the box.
+**⚙** settings (tokens and cost per period, system check) · **✕** quit. Drag the logo to move the box.
 
 - Click the empty box (or press ↓) for your last commands and examples; choosing one fills the box, Enter runs it.
 - The box is one shape that changes with what is going on: it becomes the voice wave while you speak and the list of
@@ -245,6 +245,8 @@ DeepDive/
 ├── whisper_onnx.py      Whisper on the GPU (ONNX Runtime + DirectML)
 ├── short_encoder.py     Builds a 10-second-window copy of the Whisper encoder
 ├── settings.py          settings.json, DPAPI encryption, migration from older versions
+├── settings_window.py   Settings window: tokens and cost, system check
+├── usage.py             Tokens and cost of every task (usage.jsonl, no task text)
 ├── i18n.py              Language list, UI strings, voice vocabulary
 ├── locales/             <code>.json: UI text + "_words" vocabulary + Whisper prompt
 ├── icons.py             Line icons drawn with PIL (mic, globe, list, …)
@@ -259,7 +261,7 @@ DeepDive/
 └── start-dry.bat        Start in dry-run mode
 ```
 
-Created at runtime and ignored by git: `settings.json`, `models/`, `logs/`, `macros.json`, `memory.json`, `skills.json`, `.mcp-desktop.json`,
+Created at runtime and ignored by git: `settings.json`, `models/`, `logs/`, `macros.json`, `memory.json`, `skills.json`, `usage.jsonl`, `.mcp-desktop.json`,
 `*.flag`, `final-text.txt`.
 
 ### Key modules in more detail

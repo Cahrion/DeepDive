@@ -43,6 +43,14 @@ def _sentences() -> list[str]:
     return i18n.words("test_sentences", with_english=False)[:3] or ["DeepDive, open Notepad.", "DeepDive, turn the volume down.", "DeepDive, stop."]
 
 
+def login_text(d: dict) -> tuple[str, str]:
+    if d.get("loggedIn"):
+        plan = d.get("subscriptionType") or d.get("planTier") or d.get("authMethod") or ""
+        who = d.get("email") or t("your_account")
+        return f"✓ {t('logged_in')}: {who}" + (f" · {plan}" if plan else ""), GREEN
+    return t("not_logged_in"), MUTED
+
+
 class Wizard:
     def __init__(self):
         self.ok = False
@@ -280,13 +288,6 @@ class Wizard:
         self.r.bind("<Return>", lambda e: self._try_connection())
 
     # ---------- Claude Code login (claude auth login / status) ----------
-    def _login_text(self, d: dict) -> tuple[str, str]:
-        if d.get("loggedIn"):
-            plan = d.get("subscriptionType") or d.get("planTier") or d.get("authMethod") or ""
-            who = d.get("email") or t("your_account")
-            return f"✓ {t('logged_in')}: {who}" + (f" · {plan}" if plan else ""), GREEN
-        return t("not_logged_in"), MUTED
-
     def _check_login(self, then=None):
         """Asks `claude auth status` in the background and shows the result."""
         def work():
@@ -297,7 +298,7 @@ class Wizard:
     def _show_login(self, d, then=None):
         self.login = d
         if getattr(self, "login_label", None) and self.login_label.winfo_exists():
-            text, color = self._login_text(d)
+            text, color = login_text(d)
             self.login_label.config(text=text, fg=color)
             if d.get("loggedIn") and getattr(self, "login_b", None):
                 self.login_b.set(text=t("login_other"))

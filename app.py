@@ -32,6 +32,7 @@ import logs  # noqa: E402
 import macro  # noqa: E402
 import memory  # noqa: E402
 import quick  # noqa: E402
+import settings_window  # noqa: E402
 import setup_wizard  # noqa: E402
 import teach  # noqa: E402
 import theme as th  # noqa: E402
@@ -147,7 +148,7 @@ class App:
         self.c = tk.Canvas(r, bg=TRANSPARENT, highlightthickness=0, bd=0)
         self.c.pack(fill="both", expand=True)
 
-        # small box: [logo] [input] [● 🌐 🎙 ≡ ✕]
+        # small box: [logo] [input] [● 🌐 🎙 ≡ ⚙ ✕]
         self.bar = tk.Frame(self.c, bg=FIELD)
         self.logo_c = tk.Canvas(self.bar, width=36, height=40, bg=FIELD, highlightthickness=0, bd=0, cursor="fleur")
         self.logo_c.pack(side="left", padx=(2, 6))
@@ -172,6 +173,9 @@ class App:
             b.bind("<Leave>", lambda e: (b.config(fg=MUTED), self._mic_color()))
             return b
         self.close_b = button("close", RED, self.close, 16)
+        self.settings_b = button("gear", TEXT, self._open_settings)
+        self.settings_tip = th.Tooltip(self.settings_b, lambda: t("settings"))
+        self.settings = settings_window.SettingsWindow(r)
         self.log_b = button("list", TEXT, self._toggle_log)
         self.mic = button("mic", ACCENT, lambda: self.q.put(("mic", None)))  # during a conversation: click to leave it
         self.mic.bind("<Button-3>", lambda e: self.q.put(("auto_toggle", None)))  # right click: "DeepDive, …" auto-listening
@@ -276,6 +280,11 @@ class App:
                     self.hide() if self._shown else self.show()
         h.bind("<Map>", restored)
 
+    # ---------- settings ----------
+    def _open_settings(self):
+        self.settings_tip.hide()
+        self.settings.open(listener=self.listener)
+
     # ---------- language ----------
     def _start_live(self):
         """Live transcript (Vosk) for the current language; its model may be downloaded first, so off the UI thread."""
@@ -323,6 +332,7 @@ class App:
         self._close_panel()
         self._show_ghost()
         self.hint.config(text=t("hint"))
+        self.settings.redraw()
         if self.dry:
             self.dry_badge.config(text=t("dry_badge"))
         # speech: Whisper reads the language on every call; the live (Vosk) model is per language
@@ -1072,6 +1082,7 @@ class App:
                     self.watcher.release_held()
                     self.question_port = None
                     self._write_metrics()
+                    self.settings.show_usage()
                     if self.listener and not self.auto and not self.conversation:
                         self.listener.enabled.clear()
                     self._status(GREEN)
