@@ -15,8 +15,6 @@ import time
 import tkinter as tk
 import tkinter.font as tkfont
 
-import keyboard
-
 from PIL import ImageTk
 
 import settings
@@ -26,7 +24,7 @@ settings.migrate_legacy()  # before anything reads settings or model folders
 import claude_bridge as bridge  # noqa: E402
 import i18n  # noqa: E402
 import icons  # noqa: E402
-import intervention  # noqa: E402
+import input_hooks  # noqa: E402
 import logo  # noqa: E402
 import logs  # noqa: E402
 import macro  # noqa: E402
@@ -53,7 +51,6 @@ ACTION_TYPES = {"left_click", "double_click", "triple_click", "right_click", "mi
 HOTKEY = "ctrl+space"
 VOICE_HOTKEY = "ctrl+shift+space"  # press and speak, sends by itself on silence (no need to say "DeepDive")
 OVERLAY_PORT = int(os.environ.get("DEEPDIVE_PORT", "47711"))
-INJECTED = bridge.ROOT / "injected.flag"
 GATE = bridge.ROOT / "gate.flag"
 FINAL = bridge.ROOT / "final-text.txt"
 VOICE_FLAG = bridge.ROOT / "voice.flag"
@@ -131,7 +128,9 @@ class App:
         self._taught_name = ""
         self._selection = None    # (time, uia.selection()): text the user has selected
         self._voice_running = False
-        self.watcher = intervention.Watcher(lambda reason: self.q.put(("intervention", reason)))
+        # mouse/keyboard hooks and hotkeys: own process, loading the speech model here would freeze the user's input
+        self.watcher = input_hooks.Hooks({HOTKEY: "toggle", **({VOICE_HOTKEY: "voice_now"} if voice else {})},
+                                         lambda kind, data: self._esc(data) if kind == "esc" else self.q.put((kind, data)))
 
         r = self.root = tk.Tk()
         r.withdraw()
@@ -219,9 +218,7 @@ class App:
         self._taskbar_button()
 
         self._draw(H_SMALL)
-        keyboard.add_hotkey(HOTKEY, lambda: self.q.put(("toggle", None)), suppress=True)
         if voice:
-            keyboard.add_hotkey(VOICE_HOTKEY, lambda: self.q.put(("voice_now", None)), suppress=True)
             self.transcriber.load_in_background()
             if self.draft_transcriber:
                 self.draft_transcriber.load_in_background()
@@ -246,7 +243,6 @@ class App:
         bridge.remove_empty_logs()
         threading.Thread(target=self._clean_logs, daemon=True).start()
         bridge.warm(dry)  # get the Claude Code sessions ready in advance
-        keyboard.on_press_key("esc", self._esc, suppress=False)
         r.after(40, self._process)
         self.show()
         self._mic_color()
@@ -995,10 +991,7 @@ class App:
         released = self.watcher.release_held()
         self.write(message + (f" · {t('released')}: {', '.join(released)}" if released else ""))
 
-    def _esc(self, _e):
-        if INJECTED.exists():  # an Esc pressed by the agent itself
-            return
-        now = time.time()
+    def _esc(self, now: float):
         if now - self._last_esc < 0.45:
             self.q.put(("stop", None))
         else:
@@ -1328,7 +1321,6 @@ class App:
         bridge.close_all()
         if self.listener:
             self.listener.close()
-        keyboard.unhook_all()
         self.root.destroy()
 
     def run(self):

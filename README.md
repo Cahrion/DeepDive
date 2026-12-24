@@ -173,7 +173,7 @@ flowchart LR
     MCP --> REFLEX[reflex.py]
     MCP -. UDP events .-> OVERLAY[overlay.py<br/>cursor · marks · answer card]
     BRIDGE -->|final reply| OVERLAY
-    WATCH[intervention.py] -->|user touched input| APP
+    WATCH[input_hooks.py<br/>own process] -->|user touched input| APP
 ```
 
 1. **Input.** `voice.py` listens continuously. A Vosk model writes the live transcript and catches stop words;
@@ -234,6 +234,7 @@ DeepDive/
 ├── macro.py             Records coordinate-free successful tasks and replays them without AI
 ├── teach.py             Learns a task by watching the user, repeats it
 ├── intervention.py      Detects user input during a task, releases held keys
+├── input_hooks.py       Runs intervention.py and the hotkeys in their own process, so loading models never blocks input
 ├── countdown.py         Approval card before risky steps: 5 s countdown, Cancel / Approve
 ├── overlay.py           Click-through overlay: island at the top (voice wave, status, steps), cursor, marks
 ├── cards.py             Clickable windows: answer card with copy buttons, voice conversation badge
