@@ -49,9 +49,12 @@ class Wizard:
         self.result: dict = {"voice": voice is not None}
         r = self.r = tk.Tk()
         r.withdraw()  # shown once the title bar has its color: Windows 10 does not repaint it afterwards
-        r.geometry(f"680x640+{r.winfo_screenwidth() // 2 - 340}+{max(20, r.winfo_screenheight() // 2 - 340)}")
+        sw, sh = r.winfo_screenwidth(), r.winfo_screenheight()
+        height = min(740, max(320, sh - 110))
+        r.geometry(f"680x{height}+{max(0, (sw - 680) // 2)}+{max(0, (sh - height - 48) // 2)}")
+        r.minsize(680, 320)
         r.configure(bg=BG)
-        r.resizable(False, False)
+        r.resizable(False, True)
         try:
             r.iconbitmap(str(Path(__file__).parent / "deepdive.ico"))
         except Exception:
@@ -70,8 +73,30 @@ class Wizard:
         r.option_add("*TCombobox*Listbox.foreground", TEXT)
         r.option_add("*TCombobox*Listbox.selectBackground", ACCENT)
         r.option_add("*TCombobox*Listbox.font", ("Segoe UI", 10))
-        self.page = tk.Frame(r, bg=BG)
-        self.page.pack(fill="both", expand=True, padx=28, pady=22)
+        # Reserve action space before allocating the remaining height to the page.
+        self.footer = tk.Frame(r, bg=BG)
+        self.footer.pack(side="bottom", fill="x", padx=28, pady=16)
+        tk.Frame(r, bg=BOX_LIGHT, height=1).pack(side="bottom", fill="x", padx=28)
+        view = self.view = tk.Canvas(r, bg=BG, bd=0, highlightthickness=0)
+        view.pack(fill="both", expand=True)
+        bar = ttk.Scrollbar(r, orient="vertical", command=view.yview)
+
+        def scroll_state(first, last):
+            bar.set(first, last)
+            if float(last) - float(first) < 1:
+                bar.place(relx=1, anchor="ne", relheight=1, in_=view)
+            else:
+                bar.place_forget()
+
+        view.configure(yscrollcommand=scroll_state, yscrollincrement=1)
+        self.page = tk.Frame(view, bg=BG, pady=18)
+        view.create_window(28, 0, anchor="nw", window=self.page, width=WIDTH)
+        self.page.bind("<Configure>", self._layout_page)
+        r.bind("<MouseWheel>", lambda e: view.yview_scroll(-int(e.delta / 2), "units")
+               if not isinstance(e.widget, ttk.Combobox) else None)
+        r.bind("<Prior>", lambda e: view.yview_scroll(-1, "pages"))
+        r.bind("<Next>", lambda e: view.yview_scroll(1, "pages"))
+        r.bind("<FocusIn>", self._reveal)
         if not settings.read().get("language"):
             i18n.set_language(i18n.system_language())
         self._connection_page()
@@ -79,9 +104,25 @@ class Wizard:
         r.focus_force()
 
     # ---------- helpers ----------
+    def _layout_page(self, event):
+        self.view.configure(scrollregion=self.view.bbox("all"))
+        if self.follow_bottom:
+            self.view.yview_moveto(1)
+
     def _clear(self):
-        for w in self.page.winfo_children():
+        self.follow_bottom = False
+        self.view.yview_moveto(0)
+        for w in self.page.winfo_children() + self.footer.winfo_children():
             w.destroy()
+
+    def _reveal(self, event):
+        w = event.widget
+        if not str(w).startswith(str(self.page) + ".") or not w.winfo_ismapped():
+            return
+        top = w.winfo_rooty() - self.view.winfo_rooty()
+        overflow = top + w.winfo_height() - self.view.winfo_height()
+        if top < 0 or overflow > 0:
+            self.view.yview_scroll(top - 10 if top < 0 else overflow + 10, "units")
 
     def _label(self, text, color=TEXT, font=None, **k):
         l = tk.Label(self.page, text=text, fg=color, bg=BG, font=font or self.F, justify="left",
@@ -129,8 +170,17 @@ class Wizard:
             f = tk.Frame(c, bg=BOX)
             build(f)
             c.create_window(x, y, window=f, anchor="nw", width=WIDTH - x - 22)
-            f.update_idletasks()
-            y += f.winfo_reqheight() + 14
+            offset = y + 14
+            y = offset + f.winfo_reqheight()
+
+            def resize(event):
+                nonlocal y
+                if y != offset + event.height:
+                    y = offset + event.height
+                    c.config(height=y)
+                    look(choice is not None and self.choice.get() == choice)
+
+            f.bind("<Configure>", resize)
         else:
             y += 4
         c.config(height=y)
@@ -184,6 +234,15 @@ class Wizard:
         self._header(1, t("welcome"))
         self._language_row()
         self._label(t("setup_intro"), MUTED, font=("Segoe UI", 10), pady=(0, 14))
+        self.missing_cli = not _have_claude()
+        if self.missing_cli:
+            self._label(t("no_claude"), RED, font=("Segoe UI", 10))
+            command = tk.Entry(self.page, readonlybackground=BOX, fg=TEXT, relief="flat",
+                               font=("Consolas", 10))
+            command.insert(0, INSTALL_COMMAND)
+            command.configure(state="readonly")
+            command.pack(fill="x", ipady=8, pady=(6, 14))
+            command.bind("<FocusIn>", lambda e: command.selection_range(0, "end"))
         self.choice = tk.StringVar(self.r, value="api")
 
         def key_field(f):
@@ -212,9 +271,10 @@ class Wizard:
         self.choice.trace_add("write", chosen)
         chosen()
         self.status = self._label("", MUTED, font=("Segoe UI", 10))
+        self.status.bind("<Configure>", lambda e: self.view.after_idle(self.view.yview_moveto, 1)
+                         if e.widget.cget("text") else None)
         self._check_login(lambda d: d.get("loggedIn") and not self.key.get() and self.choice.set("subscription"))
-        bottom = tk.Frame(self.page, bg=BG)
-        bottom.pack(side="bottom", fill="x")
+        bottom = self.footer
         self.next_b = self._button(bottom, t("continue"), self._try_connection, main=True)
         self.next_b.pack(side="right")
         self.r.bind("<Return>", lambda e: self._try_connection())
@@ -273,6 +333,8 @@ class Wizard:
             self.status.config(text=t("login_incomplete"), fg=RED)
 
     def _no_claude(self):
+        if self.missing_cli:
+            return self.view.yview_moveto(0)
         self.status.config(fg=RED, text=t("no_claude") + "\n" + INSTALL_COMMAND)
 
     def _try_connection(self):
@@ -327,13 +389,14 @@ class Wizard:
                                      justify="left", anchor="w")
             self.sentence.pack(fill="x", pady=(2, 2))
             self.status = tk.Label(f, text="", bg=BOX, fg=MUTED, font=("Segoe UI", 10), wraplength=WIDTH - 60,
-                                   justify="left", anchor="nw", height=6)
+                                   justify="left", anchor="nw")
             self.wave = tk.Label(f, bg=BOX, bd=0)
             self.wave_blank = ImageTk.PhotoImage(th.card(WIDTH - 60, 64, 0, BOX, BOX, BOX))
             self.wave.config(image=self.wave_blank)
-            self.wave.pack(fill="x")
+            self.wave.pack(fill="x", pady=6)
             self.status.pack(fill="x")
-        self._card(t("calibrate_title"), t("calibrate_note"), body)
+        note = t("calibrate_note") + " " + t("voice_model_note")
+        self._card(t("calibrate_title"), note, body)
         self._bottom_buttons(record=True)
 
     def _switch(self, parent, text: str, var: tk.BooleanVar) -> tk.Frame:
@@ -362,8 +425,7 @@ class Wizard:
         return f
 
     def _bottom_buttons(self, record: bool):
-        bottom = tk.Frame(self.page, bg=BG)
-        bottom.pack(side="bottom", fill="x")
+        bottom = self.footer
         self.finish_b = self._button(bottom, t("skip") if record else t("continue"), self._ready_page, main=not record)
         self.finish_b.pack(side="right")
         if record:
@@ -388,18 +450,30 @@ class Wizard:
         self.recordings: list = []
         self.bars, self.levels, self._t0, self.recording = [0.0] * 34, [0.0] * 34, time.time(), False
         self.sentences = _sentences()
-        self.transcriber = voice.make_transcriber()
-        self.transcriber.load_in_background()  # load the model while recording
+        self.follow_bottom = True
+        self.view.yview_moveto(1)
+        self.sentence.config(text="", fg=TEXT)
+        try:
+            self.transcriber = voice.make_transcriber()
+            self.transcriber.load_in_background()
+        except Exception as e:
+            return self._voice_error(str(e))
         try:
             self.listener = voice.Listener(on_start=lambda: self._later(lambda: self.status.winfo_exists() and self.status.config(text=t("recording"), fg=RED)),
                                            on_level=self._level, on_done=self._sentence_done, silence_s=0.9)
             self.listener.start()
         except Exception as e:
-            self.status.config(text=f"{t('mic_failed')}: {e}", fg=RED)
-            return
+            return self._voice_error(f"{t('mic_failed')}: {e}")
         self.recording = True
         self._animate()
         self._next()
+
+    def _voice_error(self, message):
+        if self.sentence.winfo_exists():
+            self.recording = False
+            self.wave.config(image=self.wave_blank)
+            self.status.config(text=message, fg=RED)
+            self.record_b.set(enabled=True)
 
     def _next(self):
         if not self.sentence.winfo_exists():  # skipped meanwhile
@@ -425,11 +499,15 @@ class Wizard:
         floor = float(self.listener.noise_floor)
         self.listener.close()
         self.transcriber.ready.wait()
+        if self.transcriber.error:
+            return self._later(lambda: self._voice_error(self.transcriber.error))
         extras, heard = [], []
         for k in self.recordings:
             try:
                 text = self.transcriber.transcribe(k)
             except Exception:
+                continue
+            if not text.strip():
                 continue
             heard.append(text)
             if voice.split_wake(text)[0]:
@@ -437,16 +515,18 @@ class Wizard:
             m = re.match(r"^\W*([^,.!?:;]{2,25}?)\s*[,.!?:;]", text) or re.match(r"^\W*(\S+(?:\s+\S+)?)", text)
             if m and (e := m.group(1).strip().lower()) not in extras:
                 extras.append(e)
-        self.result.update(noise_floor=round(floor, 5), wake_extras=extras)
-        self._later(lambda: self._recording_result(heard, extras))
+        self._later(lambda: self._recording_result(heard, extras, floor))
 
-    def _recording_result(self, heard, extras):
+    def _recording_result(self, heard, extras, floor):
         if not self.sentence.winfo_exists():  # skipped meanwhile
             return
+        if not heard:
+            return self._voice_error(t("nothing_heard"))
+        self.result.update(noise_floor=round(floor, 5), wake_extras=extras)
         self.recording = False
-        self.wave.config(image=self.wave_blank)
+        self.wave.pack_forget()
         self.sentence.config(text=t("ok_check"), fg=GREEN)
-        lines = "\n".join(f"• {d}" for d in heard) or t("nothing_heard")
+        lines = "\n".join(f"• {d}" for d in heard)
         note = ("\n" + t("learned_wake", words=", ".join(extras))) if extras else ("\n" + t("wake_ok"))
         self.status.config(text=f"{t('what_i_heard')}:\n{lines}{note}", fg=MUTED)
         self.record_b.pack_forget()
@@ -475,8 +555,7 @@ class Wizard:
         self.shortcut_on = tk.BooleanVar(self.r, value=True)
         self._switch(self.page, t("add_shortcut"), self.shortcut_on).pack(fill="x", pady=(6, 0))
         self.status = self._label("", MUTED, font=("Segoe UI", 10), pady=(12, 0))
-        bottom = tk.Frame(self.page, bg=BG)
-        bottom.pack(side="bottom", fill="x")
+        bottom = self.footer
         self.start_b = self._button(bottom, t("start_button"), self._finish, main=True)
         self.start_b.pack(side="right")
         self.r.bind("<Return>", lambda e: self._finish())
